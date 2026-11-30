@@ -61,6 +61,8 @@ onmessage = (ev) => {
       mode = m.mode;
       if (mode === 'watch' && allowance < 1) allowance = 1;
       schedule();
+      // 受け取ったと返す。これより前に計算していた世代の結果は、もう送り終わっている
+      postMessage({ type: 'mode', mode });
       break;
     case 'grant':
       allowance = Math.min(2, allowance + 1);

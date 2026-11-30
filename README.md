@@ -134,7 +134,7 @@ Firebase コンソール → Realtime Database → ルール に次の1行を追
 
 | もの | 場所 |
 |---|---|
-| 挑戦の一覧・各回の相手 | `challenges/index.json` / `challenges/epNNN.json` (このリポジトリ。evolab-assets のバッチ制作で `node reel/make-challenge.mjs reel/episodes/epNNN.json --publish <softevo>` が書く) |
+| 挑戦の一覧・各回の相手 | `challenges/index.json` / `challenges/epNNN.json` (このリポジトリ。evolab-assets のバッチ制作で `node reel/make-challenge.mjs reel/episodes/epNNN.json --publish <softevo> --sub-ja "…"` が書く)。回の一言は `sub` (英語) と `subJa` (日本語の画面。なければ一言を出さない) |
 | 公開時刻 | 各ファイルの `release` (動画の公開に合わせて 10:00 JST)。それまではゲームに出ない (ファイル自体は公開リポジトリにあるので、見ようと思えば見える) |
 | プレイヤーの記録 | Firebase `softevo9/v1/challenges/{NNN}/entries/{端末のID}` (1つの端末から1件。上のオンラインのルールで読み書きできる。ルールの変更は不要) |
 
