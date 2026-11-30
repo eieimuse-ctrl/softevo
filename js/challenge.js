@@ -67,6 +67,8 @@ const fmtRec = r => (r.cross != null ? fmtT(r.cross) : tr(`届かず ${fmtM(r.di
 const whenJST = iso => `${new Date(iso).toLocaleString(isEn ? 'en-US' : 'ja-JP', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tokyo' })} JST`;
 const nose = u => { let m = -Infinity; for (let i = 0; i < u.n; i++) m = Math.max(m, u.x[i]); return m - u.nose0; };
 const tagOf = ch => `#${ch.id}`;
+/** 回の一言: 日本語の画面では subJa (なければ出さない。英語のまま混ぜない) */
+const subOf = c => tr(c.subJa || '', c.sub || '');
 /** 記録の中身の指紋 (検証の結果を覚えておく鍵・同じ記録の重複を外す) */
 const entryKey = recordKey;
 const firstLabel = gen => tr(`初到達 ${genLabel(gen)}`, `1st flag: gen ${gen}`);
@@ -167,8 +169,19 @@ export class ChallengeUI {
   leave() { this.stopVerify(); this.theater.main = null; this.clearURL(); }
   frame(dt) {
     if (!this.ch || !this.theater.main) return;
-    this.theater.update(dt);
-    this.theater.render();
+    try {
+      this.theater.update(dt);
+      this.theater.render();
+    } catch (e) {
+      // 再生できなかったら止めて知らせる (黙って固まらない)。動画の生物の走りに戻せる
+      console.error('[softevo] challenge playback', e);
+      this.theater.main = null; this.view = null;
+      const b = $('#ch-banner');
+      b.innerHTML = '';
+      b.append(el('b', {}, tr('⚠ 再生できませんでした', "⚠ Couldn't play this")), el('small', {}, String(e && e.message || e)),
+        el('div', { class: 'ch-banner-btns' }, el('button', { class: 'btn ghost small', onclick: () => this.playOfficial(this.ch.record.gen) }, tr('✕ とじる', '✕ Close'))));
+      b.classList.remove('hidden');
+    }
   }
 
   /** 見つからない・まだ公開前 */
@@ -244,7 +257,7 @@ export class ChallengeUI {
     info.innerHTML = '';
     const rec = el('div', { class: 'ch-record' },
       el('span', { class: 'ch-rec-main' }, tr(`🎬 動画では ${genLabel(ch.record.gen)} が ${ch.goal} m の旗まで ${fmtT(ch.record.cross)}`, `🎬 In the video, gen ${ch.record.gen} reached the ${ch.goal} m flag in ${fmtT(ch.record.cross)}`)),
-      el('small', {}, tr(`12秒で ${ch.record.dist.toFixed(1)} m${ch.sub ? ` · ${ch.sub}` : ''}`, `${ch.record.dist.toFixed(1)} m in 12 s${ch.sub ? ` · ${ch.sub}` : ''}`)));
+      el('small', {}, tr(`12秒で ${ch.record.dist.toFixed(1)} m`, `${ch.record.dist.toFixed(1)} m in 12 s`) + (subOf(ch) ? ` · ${subOf(ch)}` : '')));
     const acts = el('div', { class: 'ch-actions' },
       el('button', { class: 'btn primary', onclick: () => this.hooks.remix(ch) }, tr('🔧 この体を改造', '🔧 Remix this body')),
       el('button', { class: 'btn ghost', onclick: () => this.hooks.design(ch) }, tr('✏ 自分で設計', '✏ Design your own')),
@@ -264,8 +277,12 @@ export class ChallengeUI {
         const beat = m.chBest && m.chBest.cross != null && m.chBest.cross < ch.record.cross;
         let regText = null;
         if (reg && reg.runId === m.id) {
+          // ランキングの行と同じ状態を出す (掲載されているか・検証の結果)
           const same = m.chBest && m.chBest.gen === reg.best && (m.chFirst ? m.chFirst.gen : null) === reg.first;
-          regText = same ? tr('📤 ランキングに登録中', '📤 On the ranking') : tr('📤 登録中 (その後の新しい記録あり。送ると置き換え)', '📤 On the ranking (newer record since — send to replace)');
+          const st = this.boardState === 'ok' && this.mine ? this.status(this.mine) : null;
+          const stText = st ? ({ ok: tr('✓ 検証済み', '✓ verified'), run: tr('検証中…', 'checking…'), wait: tr('未検証', 'not checked yet'), bad: tr('✗ 検証で合わない', '✗ failed verification'), skip: tr('未検証', 'not checked') }[st] || '') : '';
+          regText = `${tr('📤 ランキングに掲載中', '📤 Listed on the ranking')}${stText ? ` · ${stText}` : ''}`
+            + (same ? '' : tr(' (その後の新しい記録あり。送ると置き換え)', ' (newer record since — send to replace)'));
         }
         box.append(el('div', { class: `ch-att${beat ? ' beat' : ''}` },
           el('div', { class: 'ch-att-main' },
@@ -434,6 +451,7 @@ export class ChallengeUI {
     const e = todo[0], ch = this.ch;
     this.vstate.set(e.key, 'run');
     this.renderBoard();
+    if (e === this.mine) this.renderInfo();
     if (!this.worker) {
       this.worker = new Worker(new URL('./verify-worker.js', import.meta.url), { type: 'module' });
       this.worker.onmessage = ev => this.onVerify(ev.data);
@@ -454,7 +472,7 @@ export class ChallengeUI {
       if (keys.length > 400) for (const k of keys.slice(0, keys.length - 400)) delete this.vcache[k];
       jset(VKEY, this.vcache);
     } else this.vstate.set(j.e.key, 'skip');
-    if (this.ch === j.ch) { this.renderBoard(); this.startVerify(); }
+    if (this.ch === j.ch) { this.renderBoard(); if (j.e === this.mine) this.renderInfo(); this.startVerify(); }
   }
   stopVerify() {
     if (this.worker) { this.worker.terminate(); this.worker = null; }
@@ -483,8 +501,10 @@ export class ChallengeUI {
     this.result = res;
     $('#ch-banner').classList.add('hidden');
     $$('#ch-gens button').forEach(b => b.classList.remove('active'));
+    // 劇場の主役 (脳の記録・カメラの基準) は setRun に渡したレーン0 にそろえる。
+    // 以前は最後のレーン (相手) が主役になり、相手の脳の方が大きいと (体の節点・筋肉の数が違う) 1歩目で例外になって固まった
     this.theater.setRun(lanes[0].bp, lanes[0].layout);
-    this.theater.play({ kind: 'lanes', lanes, map: true });
+    this.theater.play({ kind: 'lanes', lanes, map: true, main: 0 });
     $('#ch-stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   mineFor(id) {
@@ -646,7 +666,7 @@ export function challengeCard(c, onOpen, beaten) {
     cv,
     el('span', { class: 'ch-card-tag' }, `#${c.id}`, isNew ? el('i', { class: 'ch-new' }, 'NEW') : null),
     el('span', { class: 'ch-card-goal' }, tr(`${c.goal} m の旗・${fmtT(c.record.cross)}`, `${c.goal} m flag · ${fmtT(c.record.cross)}`)),
-    el('span', { class: 'ch-card-sub' }, beaten ? tr('✓ 勝った', '✓ beaten') : c.sub || genLabel(c.record.gen)));
+    el('span', { class: 'ch-card-sub' }, beaten ? tr('✓ 勝った', '✓ beaten') : subOf(c) || genLabel(c.record.gen)));
   requestAnimationFrame(() => drawThumb(cv, c.blueprint));
   return card;
 }

@@ -369,6 +369,7 @@ function startLab(run, resumed = false) {
     if (ev.data.type === 'gen') onGen(ev.data.s);
     else if (ev.data.type === 'replay') $('#evo-state').textContent = tr(`続きから: 同じ種で第${ev.data.done}/${ev.data.total}世代までやり直し中…`, `Resuming: replaying gen ${ev.data.done}/${ev.data.total} from the seed…`);
     else if (ev.data.type === 'ready' && lab.run && lab.run.challenge) setMode(lab.mode);
+    else if (ev.data.type === 'mode' && ev.data.mode === 'pause' && lab.onPaused) { const f = lab.onPaused; lab.onPaused = null; f(); }
   };
   w.onerror = e => { console.error(e); toast(tr('進化エンジンでエラーが発生しました', 'The evolution engine hit an error')); };
   const last = run.history[run.history.length - 1];
@@ -523,13 +524,24 @@ function updateChBar() {
       el('button', { class: 'btn gold small', disabled: !c.best, onclick: () => goChallenge({ send: run.id }) }, tr('📤 送る', '📤 Send'))));
 }
 /** ラボから挑戦の画面へ (進化は一時停止して、戻ったら再開) */
-function goChallenge(opts) {
+async function goChallenge(opts) {
   const run = lab.run;
-  saveCurrent(true);
   lab.resumeMode = lab.mode === 'pause' ? lab.lastRunMode : lab.mode;
-  setMode('pause');
+  // 止めてから、計算中だった世代の結果まで受け取って保存する (勝負・送信は保存した記録を使うので、バーの表示とずれない)
+  await pauseLab();
+  if (lab.run !== run) return;
+  saveCurrent(true);
   chUI.open(run.challenge.id, { ...opts, fromLab: run.id });
   show('challenge');
+}
+/** 進化を一時停止し、Worker が止まったと返すまで待つ (返事がなくても 1.5 秒で進む) */
+function pauseLab() {
+  setMode('pause');
+  if (!lab.worker) return Promise.resolve();
+  return new Promise(resolve => {
+    const t = setTimeout(() => { lab.onPaused = null; resolve(); }, 1500);
+    lab.onPaused = () => { clearTimeout(t); resolve(); };
+  });
 }
 
 function checkMilestones(gen, best, obj) {
@@ -910,30 +922,40 @@ function renderDemo(dt) {
 }
 
 let lastT = performance.now(), slowT = 0;
-function frame(t) {
-  const dt = Math.min(0.1, (t - lastT) / 1000); lastT = t;
-  if (screen === 'home') renderDemo(dt);
-  if (screen === 'build') builder.render();
-  if (screen === 'arena') arena.frame(dt, t);
-  if (screen === 'challenge') chUI.frame(dt);
-  if (screen === 'lab' && lab.run) {
-    theater.update(dt);
-    theater.render();
-    brainView.render(theater.main ? theater.main.brain.acts : null, theater.knock, t / 1000);
-    $('#th-bar').style.width = `${theater.progress() * 100}%`;
-    if (brainView.sel) drawSpark();
-    if (lab.tab === 'gait') gait.render(theater);
-    slowT += dt;
-    if (slowT > 0.25) {
-      slowT = 0;
-      updateStats();
-      updateLatestBtn();
-      if (lab.tab === 'timeline' && (lab.dirty.timeline || timeline.hoverX != null)) { timeline.render(); lab.dirty.timeline = false; }
-      if (lab.tab === 'clades' && lab.dirty.clades) { lab.run.champClade = lab.shown ? lab.shown.clade : null; cladeChart.render(); lab.dirty.clades = false; }
-      if (lab.tab === 'journal' && lab.dirty.journal) { renderJournal(); lab.dirty.journal = false; }
-    }
+const frameErrors = new Set();
+/** 描画の例外は記録して続ける (同じものは1回だけ表示)。以前は1回の例外でアプリ全体の描画ループが止まり、
+ *  勝負の画面が START で固まる・そのあと開いた編集画面に体が描かれない、が起きた */
+function guarded(name, fn) {
+  try { fn(); } catch (e) {
+    const key = `${name}: ${e && e.message}`;
+    if (!frameErrors.has(key)) { frameErrors.add(key); console.error(`[softevo] ${key}`, e); }
   }
-  requestAnimationFrame(frame);
+}
+function frame(t) {
+  requestAnimationFrame(frame); // 先に次のフレームを予約する (この先で何が起きてもループは止まらない)
+  const dt = Math.min(0.1, Math.max(0, (t - lastT) / 1000)); lastT = t;
+  if (screen === 'home') guarded('home', () => renderDemo(dt));
+  if (screen === 'build') guarded('build', () => builder.render());
+  if (screen === 'arena') guarded('arena', () => arena.frame(dt, t));
+  if (screen === 'challenge') guarded('challenge', () => chUI.frame(dt));
+  if (screen === 'lab' && lab.run) guarded('lab', () => labFrame(dt, t));
+}
+function labFrame(dt, t) {
+  theater.update(dt);
+  theater.render();
+  brainView.render(theater.main ? theater.main.brain.acts : null, theater.knock, t / 1000);
+  $('#th-bar').style.width = `${theater.progress() * 100}%`;
+  if (brainView.sel) drawSpark();
+  if (lab.tab === 'gait') gait.render(theater);
+  slowT += dt;
+  if (slowT > 0.25) {
+    slowT = 0;
+    updateStats();
+    updateLatestBtn();
+    if (lab.tab === 'timeline' && (lab.dirty.timeline || timeline.hoverX != null)) { timeline.render(); lab.dirty.timeline = false; }
+    if (lab.tab === 'clades' && lab.dirty.clades) { lab.run.champClade = lab.shown ? lab.shown.clade : null; cladeChart.render(); lab.dirty.clades = false; }
+    if (lab.tab === 'journal' && lab.dirty.journal) { renderJournal(); lab.dirty.journal = false; }
+  }
 }
 
 function showHelp() {

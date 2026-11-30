@@ -109,8 +109,9 @@ export class Theater {
     const m = this.main, h = this.head;
     for (let j = 0; j < this.M && j < m.out.length; j++) this.gaitOut[j][h] = m.out[j];
     for (let i = 0; i < m.n && i < this.gaitTouch.length; i++) this.gaitTouch[i][h] = m.contact[i];
-    const acts = m.brain.acts;
-    if (acts.length === this.actHist.length) for (let l = 0; l < acts.length; l++) for (let i = 0; i < acts[l].length; i++) this.actHist[l][i][h] = acts[l][i];
+    const acts = m.brain.acts, AH = this.actHist;
+    // 記録用の配列は setRun の体の脳の大きさ。主役の脳が違う大きさでも、はみ出して書かない (書くと例外で再生が止まる)
+    if (acts.length === AH.length) for (let l = 0; l < acts.length; l++) for (let i = 0; i < acts[l].length && i < AH[l].length; i++) AH[l][i][h] = acts[l][i];
     this.head = (h + 1) % HIST; this.filled = Math.min(HIST, this.filled + 1);
     if (m.t % 4 === 0) { const [cx, cy] = m.centroid(); this.trail.push(cx, cy); if (this.trail.length > 600) this.trail.splice(0, 2); }
   }
