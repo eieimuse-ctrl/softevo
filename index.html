@@ -36,6 +36,11 @@
       <button id="btn-settings" class="btn ghost" data-en="⚙ Settings">⚙ 設定</button>
     </div>
   </header>
+  <section class="home-list hidden" id="home-ch">
+    <h2 data-en="🏁 Challenges">🏁 挑戦</h2>
+    <p class="ch-home-note" data-en="Beat the creatures from the videos. Same flag, same 12 seconds — remix their body or design your own.">動画の生物に勝てるか。同じ旗・同じ12秒で、その体を改造するか、自分で設計して挑もう。</p>
+    <div id="ch-list" class="ch-grid"></div>
+  </section>
   <section class="home-list">
     <h2 data-en="My creatures">マイ生物</h2>
     <p id="home-empty" class="empty" data-en="No creatures yet. Make your first one!">まだ生物がいません。最初の1体をつくってみよう。</p>
@@ -64,6 +69,7 @@
   </header>
   <main class="build-main">
     <canvas id="build-canvas"></canvas>
+    <div id="build-ch" class="build-ch hidden"></div>
     <div id="presets" class="presets"><span class="presets-label" data-en="Presets">プリセット</span></div>
     <div id="build-hint" class="hint"></div>
   </main>
@@ -108,6 +114,7 @@
     </div>
   </header>
   <div id="evo-state" class="evo-state"></div>
+  <div id="ch-bar" class="ch-bar hidden"></div>
 
   <main class="lab-grid">
     <section class="panel theater-panel">
@@ -227,6 +234,33 @@
   <main id="online-body" class="online-body"></main>
 </div>
 
+<!-- ═══════════════ 🏁 挑戦 (Beat #NNN) ═══════════════ -->
+<div id="screen-challenge" class="screen">
+  <header class="lab-top ch-top">
+    <button id="ch-home" class="icon-btn" title="ホームへ" data-en-title="Home">←</button>
+    <div class="lab-title"><span id="ch-title">🏁 挑戦</span><small id="ch-sub"></small></div>
+    <button id="ch-back-lab" class="btn ghost small hidden" data-en="↩ Evolution">↩ 進化へ</button>
+    <button id="ch-refresh" class="icon-btn" title="ランキングを更新" data-en-title="Refresh the ranking">↻</button>
+  </header>
+  <main class="ch-body">
+    <section class="panel ch-stage-panel" id="ch-stage">
+      <div class="th-stage"><canvas id="ch-canvas"></canvas><div id="ch-banner" class="ch-banner hidden"></div></div>
+      <div id="ch-controls" class="ch-controls"></div>
+    </section>
+    <section id="ch-info" class="ch-info"></section>
+    <section class="panel ch-board-panel">
+      <div class="panel-head">
+        <h3 data-en="🏆 Ranking">🏆 ランキング</h3>
+        <div class="seg small" id="ch-tabs">
+          <button data-tab="speed" class="active" data-en="⚡ Fastest">⚡ 速さ</button>
+          <button data-tab="gen" data-en="🧬 Fewest gens">🧬 世代数</button>
+        </div>
+      </div>
+      <div id="ch-board" class="ch-board"></div>
+      <div id="ch-note" class="panel-note"></div>
+    </section>
+  </main>
+</div>
 <div id="toast" role="status"></div>
 <script type="module" src="js/app.js"></script>
 </body>

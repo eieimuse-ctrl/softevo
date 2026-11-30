@@ -384,3 +384,99 @@ body.brain-full .brain-panel { padding-top: env(safe-area-inset-top); padding-bo
 /* iPhone: 16px 未満の入力欄はタップで画面が拡大されてしまうので */
 @media (pointer: coarse) { input, select, textarea, .ent-gen { font-size: 16px; } }
 @media (prefers-reduced-motion: reduce) { .cursor, .th-result.show { animation: none; } }
+
+/* ═══════════════ 🏁 挑戦 (Beat #NNN) ═══════════════ */
+/* ホーム: 挑戦の一覧 */
+.ch-home-note { margin: -4px 0 12px; color: var(--dim); font-size: 13px; line-height: 1.6; }
+.ch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.ch-card { display: flex; flex-direction: column; align-items: stretch; text-align: left; gap: 2px; background: var(--panel); border: 2px solid var(--line); outline: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); border-radius: 0; padding: 0 0 8px; font-size: 13px; }
+.ch-card:hover { border-color: var(--gold); }
+.ch-card:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
+.ch-card.beat { border-color: var(--accent); }
+.ch-card-thumb { height: 72px; background: var(--screen); border-bottom: 2px solid var(--line); margin-bottom: 4px; }
+.ch-card-tag { padding: 0 10px; font-size: 18px; color: var(--gold); display: flex; align-items: center; gap: 8px; }
+.ch-new { font-style: normal; font-size: 11px; color: var(--ink); background: var(--p2); padding: 0 5px; }
+.ch-card-goal { padding: 0 10px; color: var(--text); }
+.ch-card-sub { padding: 0 10px; color: var(--dim); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch-card.beat .ch-card-sub { color: var(--accent); }
+.run-info .run-ch { color: var(--gold); font-size: 13px; }
+
+/* 設計: 挑戦の決まり */
+.build-ch { position: absolute; left: 10px; right: 10px; top: 48px; background: var(--ink); border: 2px solid var(--g1); color: var(--gold); font-size: 12px; line-height: 1.5; padding: 4px 8px; pointer-events: none; box-shadow: 4px 4px 0 var(--ink); }
+
+/* ラボ: 挑戦のバー */
+.ch-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 10px; background: var(--g0); border-bottom: 2px solid var(--g1); min-height: 44px; flex-wrap: wrap; }
+.chb-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+.chb-text b { font-size: 14px; color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chb-text b .dim { font-size: 12px; }
+.chb-text small { font-size: 12px; color: var(--text); }
+.chb-btns { display: flex; gap: 6px; flex-wrap: nowrap; }
+.chb-btns .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+body.ch-run .lab-grid { height: calc(100dvh - var(--top-h) - 24px - 48px - env(safe-area-inset-top)); }
+
+/* 挑戦の画面 */
+.ch-body { flex: 1; width: 100%; max-width: 1100px; margin: 0 auto; padding: 10px; display: grid; gap: 12px; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); grid-template-areas: "stage board" "info board"; align-items: start;
+  padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); padding-bottom: max(40px, env(safe-area-inset-bottom)); }
+.ch-stage-panel { grid-area: stage; height: min(46vh, 440px); min-height: 240px; scroll-margin-top: 70px; }
+.ch-info { grid-area: info; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ch-board-panel { grid-area: board; }
+.ch-controls { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; border-top: 2px solid var(--line); background: var(--panel); overflow-x: auto; scrollbar-width: none; }
+.ch-controls .seg { flex-wrap: nowrap; }
+.ch-banner { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(340px, calc(100% - 24px)); background: var(--ink); border: 2px solid var(--gold); outline: 2px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); padding: 10px 12px; text-align: center; display: flex; flex-direction: column; gap: 4px; z-index: 2; }
+.ch-banner b { font-size: 18px; color: var(--gold); }
+.ch-banner small { color: var(--n7); font-size: 13px; }
+.ch-banner-btns { display: flex; gap: 8px; justify-content: center; margin-top: 4px; }
+.ch-record { background: var(--panel); border: 2px solid var(--line); outline: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; }
+.ch-rec-main { color: var(--gold); font-size: 15px; line-height: 1.5; }
+.ch-record small { color: var(--dim); font-size: 12px; }
+.ch-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.ch-actions .btn { flex: 1 1 auto; }
+.ch-actions .btn.primary { flex-basis: 100%; padding: 10px 14px; font-size: 16px; }
+.ch-rules { margin: 0; font-size: 12px; line-height: 1.6; }
+.ch-soon { background: var(--panel); border: 2px solid var(--line); outline: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); padding: 10px 14px; }
+.ch-soon h3 { margin: 0 0 4px; color: var(--gold); font-size: 16px; }
+.ch-soon p { margin: 0; color: var(--n7); font-size: 14px; }
+.ch-mine { background: var(--panel); border: 2px solid var(--line); outline: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); padding: 6px 10px 10px; }
+.ch-mine h4 { margin: 2px 0 6px; font-size: 14px; color: var(--accent); }
+.ch-att { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-top: 2px dashed var(--n3); flex-wrap: wrap; }
+.ch-att:first-of-type { border-top: none; }
+.ch-att-main { display: flex; flex-direction: column; min-width: 0; flex: 1 1 160px; }
+.ch-att-main b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch-att-main small { font-size: 12px; color: var(--n7); }
+.ch-att-main .ch-beat { color: var(--accent); }
+.ch-att-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+/* ランキング */
+.ch-board { display: flex; flex-direction: column; }
+.ch-row { display: grid; grid-template-columns: 26px 64px minmax(0, 1fr) auto; grid-template-areas: "rank thumb main btn" "rank thumb who btn"; column-gap: 8px; align-items: center; padding: 6px 10px; border-bottom: 2px solid var(--n3); }
+.ch-row.official { background: repeating-linear-gradient(90deg, var(--g0) 0 2px, transparent 2px 6px); border-left: 4px solid var(--gold); padding-left: 6px; }
+.ch-row.mine { border-left: 4px solid var(--accent); padding-left: 6px; }
+.ch-rank { grid-area: rank; color: var(--gold); font-size: 16px; text-align: center; }
+.ch-thumb { grid-area: thumb; width: 64px; height: 42px; background: var(--screen); }
+.ch-row-main { grid-area: main; display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.ch-row-main b { font-size: 16px; white-space: nowrap; }
+.ch-row-main small { color: var(--dim); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch-row-who { grid-area: who; display: flex; gap: 8px; min-width: 0; font-size: 12px; align-items: baseline; }
+.ch-row-who span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--n7); }
+.ch-row-who small { white-space: nowrap; font-size: 11px; color: var(--n5); }
+.ch-row-who .st-ok, .ch-row-who .st-video { color: var(--accent); }
+.ch-row-who .warn { color: var(--danger); }
+.ch-row .btn { grid-area: btn; }
+.ch-board-panel .panel-note p { margin: 0 0 4px; }
+.ch-send-note { font-size: 12px; line-height: 1.6; }
+
+@media (max-width: 900px) {
+  .ch-body { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "info" "board"; }
+  .ch-stage-panel { height: 40vh; min-height: 240px; }
+  body.ch-run .lab-grid { height: auto; }
+}
+@media (max-width: 600px) {
+  .ch-top .lab-title { order: 1; flex-basis: calc(100% - 100px); }
+  .ch-top .lab-title small { display: block; }
+  .ch-bar { padding: 4px 8px; }
+  .chb-btns { width: 100%; }
+  .chb-btns .btn { flex: 1; }
+  .ch-row { padding: 6px 6px; column-gap: 6px; grid-template-columns: 22px 56px minmax(0, 1fr) auto; }
+  .ch-thumb { width: 56px; height: 38px; }
+  .ch-row-main small { display: none; }
+  .ch-row-who { flex-direction: column; gap: 0; }
+}

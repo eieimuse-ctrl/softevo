@@ -1,0 +1,116 @@
+{
+ "format": "softevo-challenge/1",
+ "id": "001",
+ "ep": 1,
+ "tag": "#001",
+ "release": "2026-11-27T10:00:00+09:00",
+ "title": "AI LEARNS TO WALK #001 — 57 Generations",
+ "sub": null,
+ "goal": 10,
+ "limit": 12,
+ "url": "https://eieimuse-ctrl.github.io/softevo/?challenge=001",
+ "settings": {
+  "population": 48,
+  "evalSeconds": 12,
+  "hidden": 12,
+  "hidden2": 0,
+  "mutationRate": 0.08,
+  "mutationSize": 0.35,
+  "terrain": "flat",
+  "objective": "distance",
+  "gravity": 1,
+  "friction": 0.85
+ },
+ "blueprint": {
+  "nodes": [
+   {
+    "x": -15,
+    "y": 70
+   },
+   {
+    "x": 15,
+    "y": 70
+   },
+   {
+    "x": -15,
+    "y": 0
+   },
+   {
+    "x": 15,
+    "y": 0
+   },
+   {
+    "x": 35,
+    "y": 90
+   },
+   {
+    "x": -30,
+    "y": 60
+   }
+  ],
+  "edges": [
+   {
+    "a": 0,
+    "b": 1,
+    "type": "bone"
+   },
+   {
+    "a": 0,
+    "b": 2,
+    "type": "bone"
+   },
+   {
+    "a": 1,
+    "b": 2,
+    "type": "muscle"
+   },
+   {
+    "a": 1,
+    "b": 3,
+    "type": "bone"
+   },
+   {
+    "a": 0,
+    "b": 3,
+    "type": "muscle"
+   },
+   {
+    "a": 1,
+    "b": 4,
+    "type": "bone"
+   },
+   {
+    "a": 0,
+    "b": 4,
+    "type": "bone"
+   },
+   {
+    "a": 0,
+    "b": 5,
+    "type": "bone"
+   },
+   {
+    "a": 1,
+    "b": 5,
+    "type": "muscle"
+   }
+  ]
+ },
+ "seed": 1253207468,
+ "gens": 300,
+ "record": {
+  "gen": 57,
+  "cross": 7.283,
+  "dist": 17.756
+ },
+ "nearMiss": {
+  "gen": 15,
+  "gapCm": 7,
+  "gapText": "7 cm"
+ },
+ "genomes": {
+  "15": "FeIbvpECt75CrxY+ARNnPtc0Uz4OaeQ+a/HLPHsK0z1qIUW/0ifmvmJABL8N8Hy+NI7fPUmV0L3wlsM+pGE2P2PPhj7PIRq+rXe8PhZUYb+Ak/q9j4UUv7AnuD4+g+S+SmaAvfJZJT6yklw++VtAv3M3H7257/a+QMCaPjxvOL+/Nzi/EmpuP0d9DD+cAfS+XPnivnkpvj5rbZe9kih5PoidCr50JzQ+2UIePyfqpjzitgW9OGyQvyDubb/5Zdo9DQigvhIndT3nxqC/4vUGvdSQ/b4QjPG+v+7sPuqjCD9nhoC+RkAmvcanCj8ZwJA/ZXU7PhG6LL/Hfx6/n2xFPq4IF74ELkI+h7n4vs8JH771I2W+TDCGvp9OI754aao+izSMPh2uCj/5ZrE98EnZvgcwhT+AO6o8Wt0HPfaArD5wOcK+HXshvm7ikL8iCU4+RiUJvsPdsT095TG/LHJLPxZkSj+mO0c/86cMvjJutT4ObCo+BXw4v8Ju17/vVYW+GW5xv26cx70lvZM7rYu+PSbmH73CHaS+Mn+5vmyvaT6lXz6/kd6mPZjTQz7eLx+/4iTBu34ox74mm3q+T58EPW1mrr5Vrns/aAsDPx2x9bz5L5G9y9nyPsMjWL3JgtA+rUAKvkeaub5FNAS+bs9nPvo1JL+Jiig/ElcbPf83u74AYeK+qpSPvlTsyz2OtwY8Zvr5PPCCJ0AUs9g9Ympyv4bcD77/hqE+OSMbP46UGb4AJbW+OVIHPlROmD6e9JG/HDXNvkRhMr4tyXy9jRYGvBWmAD524Nm9dg3KvosVyL7jqIE9HhPzuwyIGz/nkiS/O1L8vR7JhT5hsWS+s75LvwmMyL5yZas+Cwp6vTsrV75g0C6/CXhpvphQGj8JhBU/6IPDPlqP0L+Ap4O+VjElv8ANJL+pWl0+38wKv1Z93b5gUZE9YcsIvz1+uD1vtE2/QnnhvUsmFL/vV+29/XxfPfyVbz7lmxS+t0SzvWftCbwJ7zC/CX/qPJbVxDw9ckc+4XWxPYKmWL6NRpu/80mSPwrydz/F5FI/3qaovpzv2L4lhrs+8n2xPjUlKL87yBG/NJwJP6FIqz7NFRQ/Y9YvPn5+Ojz9xSe/U6pjvkjikT+FMGk/Gsk/PueD3z47mgE/db8dv3G9uzyjifG+XYfmv88Luj4dUO6+oyqCPvbMAT+k6WC/VuwHv99+Vb738ic/+MpUvuBzCD8Mp6y+9zl8Pg==",
+  "57": "tt2Yvr6ZqL5JNp29FTmhPZhuEz4OaeQ+RYyEvgUgXr1Wz6O+rCbOvpjUY78o/zm/NA2LPkmV0L3wlsM+WYxEP4ME5D79WTC/rXe8Prcxi7/s6Y4989/2vrgqoT7/1e49SmaAvdK8oT5r7MI9+VtAv1bZhD5TTza/QMCaPremj7+u7si/EmpuP/eTRT+cAfS+XPnivgl3HD9rbZe9Yo9KPYidCr50JzQ+PRKwP8OdXj5l6yC/zudKvyDubb/5Zdo97vpavVmlgj6/UtS/RBNSv0RPAL+d9J2+8cntPoFKpD7tdMO+CTG1vcanCj+Atlc/JknZPgs0ML/saiu972EhvgN2OT0zuIS+e3vvvkysIz60lD6/lj0Evq1FCL+guWK8m62hvpaslz+7xYU/Y0dlvj2sJT/VioU+gQgjvj9nwT64Sgk/3xlNvm7ikL8iCU4+RiUJvsPdsT3dsy6/LHJLPxZkSj/Y5Wc/vfZ7vjJutT5QLxa+mBCovjoikL9jky2/GW5xvzLJhr4lvZM7UUe2vjQ3yjsCEBE/AaTqvj1bxT4fBIW/kd6mPRwq4j7eLx+/4iTBuyDrlL6JTme++72uvm1mrr5Ma4M/aAsDP2ywvT6yerk+YWkNP0ey4b4UcLa+rUAKvkeaub4ampa+5vxyvr9Lmr6Jiig/mPC/O/83u74AYeK+/7PpvlTsyz1jkjM875iPPPCCJ0DOtMU+aSC5v1t4hT3/hqE+OSMbP0urDb/edmS+OVIHPlROmD5Fdki/9RFBv95+i75fSSM/ujgFP/6HBj0XcwG/YOO6vgeOKb9KEEs/HhPzuwk3QT/6Ori/6kaavh7JhT7aTua++mNkvwmMyL7R4nY+SHeTvlGrmL6wvOS+FYGNvmsvlT5obYO+OFUUP5zPJ8CW9/u+vNoJPujA4j0fjme+B7k6vtX9Ij5gUZE9BV2ivq9dZL3Izy2/EndWPiOwZb/vV+29/XxfPU+OGD/lmxS+t0SzvWftCbxNMQ2/IAhFvuVTHL+3yO29pWwWPGDnkr6NRpu/80mSP4oqqT6urp0/b5vtvvcIgr5D/yU/yKMKPid8Kr+/eh2/NJwJP6FIqz436To/aR7uPuzKAD9mk7S+7nrivouC0T769JA/42OkPrZPZT95Kho/db8dv2yKxT6jifG+npoBwM8Luj4dUO6+H00mP/bMAT8o6g+/kH2Av99+Vb7+rbo+LeJcveBzCD9i40S+pCGEPw==",
+  "f0": "D5h9PZdshr5RxOG9edogPT0qXT2cYa++OfRBvp0n0z7lM+K+J3kgPv5xKT+pYEq/g0IkP2q9Kz4ZeoA+mVyIPp/dlj2pITi+u2GPPghnAzvBE4o9PKM+vtggLr4Vfig/JKQ9PYcAg77XBha/FkuQvabyWb8ifQC+QoyvPvfpjr7r1Me+Q8JcvgqJfT2FQ3K+CnU+vuyDq73q/SG/XrmyPpkQ0z7ljpY/k6sMvug5Dz7YMxi+08H3Pt2HUz5ppXY+koBeviB4Gj2GKdy9ByO3PjtYJ7/JIcs8YjaZPWWWQz7X2NQ9krKQPiKcYT5DLCc+CcRMP16S1j489Jk+1ZKivmLVpz54kGm77yX9PZIu4j4M+fC+nGUfPb1cpb6/78i9KvUZPx4sZb1c6TC/XEIwP55KQT+ogyE+B4Uvvv52ZTzJbUM+1dfqvonnhb6tgZY91xYAP+ymR707nae8fU0bvnY8Kr8Ulgg+82KlPBp4Pb7KGnK9C62cPo7OuT0llT4/UWPmPpvriD770ew+69iGv4fFKr+g9PU+AcVDvssJcj2gpN4+oZ8NPntE4j3tWk4/sJkFvX7gSr2E6R0/x5BUPnYmLr+wQhW+gU4BPmKDeb5r7E4+MtgBv2+b+b3Djym+BV6EPu3JYz63D+a8mD6Uv17X/T4NGMe9JwcoPgpmiz4GfeI+VHgUPmS9jz3hHdY+aQuEP5Suwj6bQ/49JFmNPdH0iT5V5B0+DDkXPmUJW7/G38i+kkkBP+eBAT9GMco94XPnPkjQTr+oU8C+mfVjvkpeRj4vjTY+s0OqPtl7uT6+vLg+jAlsPoTi2L1yO7c9LmBUPGDTsL7HlV0+vU0yvbvy471lQNA+QdxQvrqwzr2zz/I+Vbezvmag2z6wIOS8Yrfovuzo7r0y6tC+syylPjyWuj4R+gQ9O3SivaY2DD5tmWQ+4Cg+vvz8YL4ro7S+WMqKPK+MeL7I4yQ88M27PrMTDb6Qv5U+PaRsPsNe/bgzu4y8uTIhvUADEz4aOri+iibyvrGBl74fI4W+HN88P2Irwr4vtvM+xi6wvI9q1b676jw+ScB0Pvmgd72pIaW+53cMvqFawb2uXyi//4nrvT8Aiz3wbiU+wr0AP620vb4rvKU+eTHIPZ7FhD/AUpc+buyrPln/JT+oHms9trQVP6aB+71pIHQ/T3ScPoIdZT7oWH++1Gm1vj5yw74nGfm+nh2ZPlAOpb7f0OW9VqMTvw=="
+ }
+}

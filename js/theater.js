@@ -56,6 +56,8 @@ export class Theater {
     const bp = l.bp || this.bp, layout = l.layout || this.layout;
     const c = new Creature(bp, layout, l.genome, l.env);
     c.lane = l; c.steps = Math.round(l.env.evalSeconds * FPS);
+    let n0 = -Infinity; for (let i = 0; i < c.n; i++) n0 = Math.max(n0, c.x[i]);
+    c.nose0 = n0; // 鼻先 (いちばん前の節点) のスタート位置。挑戦の旗はここから測る
     return c;
   }
 
@@ -122,6 +124,7 @@ export class Theater {
 
   liveScore() {
     if (!this.main || this.spec.kind !== 'single') return '';
+    if (this.spec.score) return this.spec.score(this.main); // 挑戦: 旗までのタイムと鼻先の距離
     const env = this.spec.env;
     return formatFitness(this.main.fitness(env.objective), env.objective);
   }
@@ -252,7 +255,8 @@ export class Theater {
       cam.zoom = Z;
       cam.x += (tx - cam.x) * 0.15;
       cam.y = groundY(l.env.terrain, cx) + lh * 0.25 / Z;
-      drawWorld(ctx, cam, w, lh, l.env.terrain, { startX: u.startX });
+      // 挑戦のレースは、どのレーンにも同じ距離に旗 (鼻先のスタートから flagCm)
+      drawWorld(ctx, cam, w, lh, l.env.terrain, { startX: u.startX, record: l.flagCm != null ? { x: u.nose0 + l.flagCm, label: l.flagLabel || '' } : null });
       ctx.save(); cam.apply(ctx, w, lh);
       // ほかのレーンの生物をゴーストで重ねる (同じ地形のときだけ: スタート位置をそろえて描く)
       if (this.showGhosts) for (const o of bodies) {
@@ -265,7 +269,7 @@ export class Theater {
       ctx.restore();
       // 札: 左上に小さく。箱で塗らずに縁取りの文字で (後ろが透けて見える)。幅はレーンの半分まで
       const rank = l.rank || (bodies.length > 1 ? rankLabel(order.indexOf(u) + 1) : '');
-      const dist = formatFitness(u.fitness(l.env.objective), l.env.objective);
+      const dist = l.score ? l.score(u) : formatFitness(u.fitness(l.env.objective), l.env.objective);
       const maxW = w * 0.48 - 16;
       let fs = lh < 60 ? 11 : 12, name = label;
       const text = () => `${rank ? rank + ' ' : ''}${name}  ${dist}`;
