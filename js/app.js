@@ -16,12 +16,15 @@ import { randomBody } from './randbody.js';
 import * as store from './store.js';
 import { $, $$, el, toast, confirmDialog, infoDialog, askText, fitCanvas, clamp, muscleColor, PAL } from './ui.js';
 import { tr, isEn, LANG, setLang, applyStaticText, genLabel } from './i18n.js';
+import { ChallengeUI, loadIndex, isOpen, challengeCard, attemptsOf } from './challenge.js';
+import { sizeError, RULES, fasterThan } from './challenge-core.js';
 
 // ════════════════════════════════════════════════════════════
 //  画面切り替え
 // ════════════════════════════════════════════════════════════
 let screen = 'home';
 function show(name) {
+  if (screen === 'challenge' && name !== 'challenge') chUI.leave();
   screen = name;
   $$('.screen').forEach(s => s.classList.toggle('active', s.id === `screen-${name}`));
   document.body.dataset.screen = name;
@@ -29,12 +32,14 @@ function show(name) {
   if (name === 'build') requestAnimationFrame(() => builder.fit());
   if (name === 'arena') arena.enter();
   if (name === 'online') lobby.enter();
+  if (name === 'challenge') chUI.enter();
 }
 
 // ════════════════════════════════════════════════════════════
 //  ホーム
 // ════════════════════════════════════════════════════════════
 function renderHome() {
+  renderHomeChallenges();
   const list = $('#run-list');
   list.innerHTML = '';
   const runs = store.listRuns();
@@ -45,6 +50,7 @@ function renderHome() {
       cv,
       el('div', { class: 'run-info' },
         el('h3', {}, meta.name),
+        meta.ch ? el('p', { class: 'run-ch' }, `🏁 #${meta.ch}${meta.chBest ? ` · ${meta.chBest.cross != null ? `${meta.chBest.cross.toFixed(2)} s` : `${(Math.max(0, meta.chBest.dist) / 100).toFixed(1)} m`}` : ''}`) : null,
         el('p', {}, `${genLabel(meta.gen)} · ${TERRAINS[meta.terrain]?.icon || ''} ${OBJECTIVES[meta.objective]?.name || ''}`),
         el('p', { class: 'run-best' }, meta.best != null ? `🏆 ${formatFitness(meta.best, meta.objective)}` : '—'),
         el('p', { class: 'run-date' }, new Date(meta.updated).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))),
@@ -64,7 +70,21 @@ function renderHome() {
 function editFrom(id) {
   const d = store.loadRun(id);
   if (!d) return toast(tr('読み込めませんでした', "Couldn't load it"));
-  openBuilder(d.blueprint, d.name + tr('・改', ' II'), d.settings);
+  openBuilder(d.blueprint, d.name + tr('・改', ' II'), d.settings, d.challenge ? chCtx(d.challenge.id, d.challenge.goal, d.settings) : null);
+}
+
+/** ホームの「挑戦」: 公開済みの回を新しい順に。自分が勝った回には印 */
+async function renderHomeChallenges() {
+  const box = $('#ch-list');
+  let list;
+  try { list = await loadIndex(); } catch { $('#home-ch').classList.add('hidden'); return; }
+  const open = list.filter(c => isOpen(c)).sort((a, b) => b.ep - a.ep);
+  $('#home-ch').classList.toggle('hidden', !open.length);
+  box.innerHTML = '';
+  for (const c of open) {
+    const beaten = attemptsOf(c.id).some(m => m.chBest && m.chBest.cross != null && m.chBest.cross < c.record.cross);
+    box.append(challengeCard(c, () => openChallenge(c.id), beaten));
+  }
 }
 
 function exportRun(id) {
@@ -90,6 +110,8 @@ async function importRun() {
 //  設計画面
 // ════════════════════════════════════════════════════════════
 let buildSettings = { ...DEFAULT_SETTINGS };
+let buildCh = null; // 挑戦の設計なら { id, goal, settings } (設定は動画と同じに固定)
+const chCtx = (id, goal, settings) => ({ id, goal, settings: { ...settings } });
 const builder = new Builder($('#build-canvas'), {
   onChange: bp => updateBuildInfo(bp),
   onHint: (msg, warn) => setHint(msg, warn),
@@ -110,7 +132,9 @@ const TOOL_HINT = {
 
 function updateBuildInfo(bp) {
   const s = blueprintStats(bp);
-  const err = validateBlueprint(bp);
+  let err = validateBlueprint(bp);
+  const big = buildCh && !err ? sizeError(bp) : null;
+  if (big) err = tr(`挑戦の体は 2m×2m まで (いまは 幅${Math.round(big.w)}cm × 高さ${Math.round(big.h)}cm)`, `Challenge bodies must fit in 2 m × 2 m (now ${Math.round(big.w)} × ${Math.round(big.h)} cm)`);
   const L = brainLayout(bp, buildSettings);
   $('#build-stats').innerHTML = `<span>● ${s.nodes}</span><span class="bone">━ ${s.bones}</span><span class="muscle">〰 ${s.muscles}</span>` +
     (s.muscles ? `<span class="brainsz" title="${tr('脳の大きさ', 'Brain size')}">🧠 ${L.sizes.join('→')}</span>` : '');
@@ -119,8 +143,14 @@ function updateBuildInfo(bp) {
   $('#build-error').textContent = err || '';
 }
 
-function openBuilder(bp, name, settings) {
-  buildSettings = { ...DEFAULT_SETTINGS, ...(settings || {}) };
+function openBuilder(bp, name, settings, ch = null) {
+  closeLabWorker();
+  buildCh = ch;
+  buildSettings = { ...DEFAULT_SETTINGS, ...(ch ? ch.settings : settings || {}) };
+  $('#build-settings').classList.toggle('hidden', !!ch);
+  const banner = $('#build-ch');
+  banner.classList.toggle('hidden', !ch);
+  if (ch) banner.textContent = tr(`🏁 #${ch.id} に挑戦: 旗 ${ch.goal} m・12秒・進化の設定は動画と同じ・体は 2m×2m まで`, `🏁 Challenge #${ch.id}: ${ch.goal} m flag · 12 s · same evolution settings as the video · body up to 2 m × 2 m`);
   if (!OBJECTIVES[buildSettings.objective]) Object.assign(buildSettings, { objective: DEFAULT_SETTINGS.objective, terrain: DEFAULT_SETTINGS.terrain });
   $('#creature-name').value = name || store.randomName();
   builder.undoStack = []; builder.redoStack = [];
@@ -178,7 +208,11 @@ function initBuilderUI() {
     const err = validateBlueprint(builder.bp);
     if (err) return setHint(err, true);
     const name = ($('#creature-name').value || '').trim() || store.randomName();
-    startLab(newRun(cloneBlueprint(builder.bp), name, buildSettings));
+    if (buildCh && sizeError(builder.bp)) return setHint($('#build-error').textContent, true);
+    const run = newRun(cloneBlueprint(builder.bp), name, buildSettings);
+    // 挑戦: 進化の種を記録しておく (blueprint + 種 で、あとから同じ進化をやり直して記録を確かめられる)
+    if (buildCh) run.challenge = { id: buildCh.id, goal: buildCh.goal, seed: (Math.random() * 2 ** 31) | 0, best: null, first: null };
+    startLab(run);
   });
   const pr = $('#presets');
   // おまかせ: 押すたびに別の体
@@ -202,12 +236,18 @@ function newRun(bp, name, settings) {
     id: store.uid(), name, blueprint: bp, settings: { ...settings }, created: Date.now(),
     history: [], envChanges: [], journal: [], clades: {}, cladeHist: [],
     best: null, lastRecordGait: null, flags: { milestones: [], sweeps: {}, stall: false, lastGaitGen: -99 },
-    genTimes: [],
+    genTimes: [], challenge: null,
   };
 }
+// 挑戦の記録 (世代・タイム・距離・その世代のチャンピオンの脳)
+const packRec = r => r && { gen: r.gen, cross: r.cross, dist: Math.round(r.dist * 10) / 10, g: store.f32ToB64(r.g) };
+const unpackRec = r => r && { gen: r.gen, cross: r.cross, dist: r.dist, g: store.b64ToF32(r.g) };
+const recMeta = r => r && { gen: r.gen, cross: r.cross, dist: r.dist };
 
 function metaOf(d) {
-  return { id: d.id, name: d.name, gen: d.gen ?? 0, best: d.best ? d.best.fitness : null, terrain: d.settings.terrain, objective: d.settings.objective };
+  const c = d.challenge;
+  return { id: d.id, name: d.name, gen: d.gen ?? 0, best: d.best ? d.best.fitness : null, terrain: d.settings.terrain, objective: d.settings.objective,
+    ch: c ? c.id : null, chBest: c ? recMeta(c.best) : null, chFirst: c ? recMeta(c.first) : null };
 }
 
 function serialize(run) {
@@ -232,6 +272,7 @@ function serialize(run) {
     genomes,
     best: run.best ? { gen: run.best.gen, fitness: run.best.fitness, dist: run.best.dist, g: store.f32ToB64(run.best.g) } : null,
     lastRecordGait: run.lastRecordGait, flags: run.flags,
+    challenge: run.challenge ? { id: run.challenge.id, goal: run.challenge.goal, seed: run.challenge.seed, best: packRec(run.challenge.best), first: packRec(run.challenge.first) } : null,
   };
 }
 
@@ -250,6 +291,7 @@ function deserialize(d) {
     if (e) { e.g = store.b64ToF32(gm.g); e.pg = gm.pg ? store.b64ToF32(gm.pg) : null; e.dist = gm.dist; if (gm.env) e.env = gm.env; }
   }
   if (d.best) run.best = { gen: d.best.gen, fitness: d.best.fitness, dist: d.best.dist, g: store.b64ToF32(d.best.g) };
+  if (d.challenge) run.challenge = { id: d.challenge.id, goal: d.challenge.goal, seed: d.challenge.seed, best: unpackRec(d.challenge.best), first: unpackRec(d.challenge.first) };
   return run;
 }
 
@@ -323,12 +365,20 @@ function startLab(run, resumed = false) {
 
   const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
   lab.worker = w;
-  w.onmessage = ev => { if (ev.data.type === 'gen') onGen(ev.data.s); };
+  w.onmessage = ev => {
+    if (ev.data.type === 'gen') onGen(ev.data.s);
+    else if (ev.data.type === 'replay') $('#evo-state').textContent = tr(`続きから: 同じ種で第${ev.data.done}/${ev.data.total}世代までやり直し中…`, `Resuming: replaying gen ${ev.data.done}/${ev.data.total} from the seed…`);
+    else if (ev.data.type === 'ready' && lab.run && lab.run.challenge) setMode(lab.mode);
+  };
   w.onerror = e => { console.error(e); toast(tr('進化エンジンでエラーが発生しました', 'The evolution engine hit an error')); };
   const last = run.history[run.history.length - 1];
   const lastWithG = [...run.history].reverse().find(e => e.g);
   const opts = { seed: (Math.random() * 2 ** 31) | 0 };
-  if (resumed && last) {
+  if (run.challenge) {
+    opts.seed = run.challenge.seed;
+    opts.challenge = run.challenge.goal * 100;
+    if (resumed && last) opts.replay = last.gen + 1;
+  } else if (resumed && last) {
     opts.startGen = last.gen + 1;
     opts.seedGenome = lastWithG ? lastWithG.g : run.best?.g;
     opts.bestEver = run.best ? run.best.fitness : null;
@@ -339,6 +389,9 @@ function startLab(run, resumed = false) {
     addJournal(last.gen + 1, '⏯', ['保存した続きから進化を再開', 'Resumed evolution from the saved point'], false, 'resume');
   }
   w.postMessage({ type: 'init', blueprint: run.blueprint, settings: run.settings, opts });
+  document.body.classList.toggle('ch-run', !!run.challenge);
+  if (run.challenge && !resumed) lab.mode = 'fast'; // 挑戦は結果が早く見たい (観察にも切り替えられる)
+  updateChBar();
   setMode(lab.mode);
   show('lab');
   if (resumed && lastWithG) playGen(lastWithG);
@@ -413,10 +466,70 @@ function onGen(s) {
     addJournal(s.gen, '😴', [`${s.stall}世代のあいだ記録が停滞。変異を強めて打開を図る`, `No new record for ${s.stall} gens. Turning up mutation to break out`], false, 'stall');
   }
 
+  if (run.challenge && s.ch) trackChallenge(run, s);
+
   Object.keys(lab.dirty).forEach(k => { lab.dirty[k] = true; });
   // 最新表示なら、何も再生していなければすぐ再生
   if (lab.view === 'live' && (!theater.main || lab.waiting)) { lab.waiting = false; playGen(e); }
   if (s.gen - lab.lastSaveGen >= 25) saveCurrent(true);
+}
+
+// ─── 挑戦: 毎世代のチャンピオンの旗までのタイム ───
+function trackChallenge(run, s) {
+  const c = run.challenge, r = { gen: s.gen, cross: s.ch.cross, dist: s.ch.dist, g: s.champ.genome };
+  if (s.gen > RULES.maxGen) { // 記録に数えるのはここまで (進化はそのまま続けて見られる)
+    if (!c.capped) {
+      c.capped = true;
+      addJournal(s.gen, '🔒', [`挑戦の記録は第${RULES.maxGen}世代までで確定 (ここからの進化は記録に入らない)`, `Challenge record is final at gen ${RULES.maxGen} (evolution from here doesn't count)`], true, 'cap');
+      updateChBar();
+    }
+    return;
+  }
+  if (s.ch.broken) return;
+  if (r.cross != null && !c.first) {
+    c.first = r;
+    addJournal(s.gen, '🏁', [`${genLabel(s.gen)}ではじめて ${c.goal} m の旗に届いた (${r.cross.toFixed(2)} 秒)`, `First to reach the ${c.goal} m flag in gen ${s.gen} (${r.cross.toFixed(2)} s)`], true, 'flag');
+  }
+  if (!c.best || fasterThan(r, c.best)) {
+    const target = lab.chTarget;
+    const beatNow = r.cross != null && target && r.cross < target.cross && !(c.best && c.best.cross != null && c.best.cross < target.cross);
+    c.best = r;
+    if (beatNow) addJournal(s.gen, '⚡', [`#${c.id} より速い！ ${r.cross.toFixed(2)} 秒 (動画は ${target.cross.toFixed(2)} 秒)`, `Faster than #${c.id}! ${r.cross.toFixed(2)} s (video: ${target.cross.toFixed(2)} s)`], true, 'beat');
+  }
+  updateChBar();
+}
+/** ラボの上の「挑戦のバー」: 目標と自分の記録・勝負・送る */
+function updateChBar() {
+  const bar = $('#ch-bar'), run = lab.run;
+  const c = run && run.challenge;
+  bar.classList.toggle('hidden', !c);
+  if (!c) return;
+  const t = lab.chTarget;
+  if (!t || t.id !== c.id) {
+    lab.chTarget = { id: c.id, cross: null };
+    loadIndex().then(list => { const m = list.find(x => x.id === c.id); if (m && lab.run === run) { lab.chTarget = { id: c.id, cross: m.record.cross, gen: m.record.gen }; updateChBar(); } }).catch(() => {});
+  }
+  const T = lab.chTarget;
+  const fmt = r => (r.cross != null ? `${r.cross.toFixed(2)} s` : `${(Math.max(0, r.dist) / 100).toFixed(1)} m`);
+  bar.innerHTML = '';
+  bar.append(
+    el('div', { class: 'chb-text' },
+      el('b', {}, tr(`🏁 #${c.id} に挑戦`, `🏁 Beat #${c.id}`), el('span', { class: 'dim' }, T.cross != null ? tr(` · ${c.goal} m を ${T.cross.toFixed(2)} 秒より速く`, ` · ${c.goal} m faster than ${T.cross.toFixed(2)} s`) : ` · ${c.goal} m`)),
+      el('small', {}, (c.best ? `⚡ ${fmt(c.best)} (${genLabel(c.best.gen)})${c.first ? tr(` · 🧬 はじめて旗: ${genLabel(c.first.gen)}`, ` · 🧬 first flag: gen ${c.first.gen}`) : ''}` : tr('進化中…', 'Evolving…'))
+        + (c.capped ? tr(` · 🔒 第${RULES.maxGen}世代で確定`, ` · 🔒 final at gen ${RULES.maxGen}`) : ''))),
+    el('div', { class: 'chb-btns' },
+      el('button', { class: 'btn ghost small', onclick: () => goChallenge({}) }, tr('🏆 順位', '🏆 Board')),
+      el('button', { class: 'btn ghost small', disabled: !c.best, onclick: () => goChallenge({ race: run.id }) }, tr('🏁 勝負', '🏁 Race')),
+      el('button', { class: 'btn gold small', disabled: !c.best, onclick: () => goChallenge({ send: run.id }) }, tr('📤 送る', '📤 Send'))));
+}
+/** ラボから挑戦の画面へ (進化は一時停止して、戻ったら再開) */
+function goChallenge(opts) {
+  const run = lab.run;
+  saveCurrent(true);
+  lab.resumeMode = lab.mode === 'pause' ? lab.lastRunMode : lab.mode;
+  setMode('pause');
+  chUI.open(run.challenge.id, { ...opts, fromLab: run.id });
+  show('challenge');
 }
 
 function checkMilestones(gen, best, obj) {
@@ -655,6 +768,12 @@ let envTimer = null;
 function renderEnvPane() {
   const run = lab.run, s = run.settings, pane = $('#env-pane');
   pane.innerHTML = '';
+  if (run.challenge) {
+    pane.append(el('p', { class: 'pane-note' }, tr(
+      `🏁 #${run.challenge.id} の挑戦なので、環境と進化の設定は動画と同じに固定しています (平地・重力 ${s.gravity.toFixed(1)}G・摩擦 ${s.friction.toFixed(2)}・${s.evalSeconds}秒・${s.population}体・脳 ${run.layout.sizes.join('→')}・変異 ${Math.round(s.mutationRate * 100)}% / ${s.mutationSize})。条件を変えずに進化させるので、体と進化の種から同じ進化をやり直して記録を確かめられます。記録に数えるのは第${RULES.maxGen}世代までです。`,
+      `🏁 This is a challenge for #${run.challenge.id}, so the world and the evolution settings are fixed to match the video (flat · gravity ${s.gravity.toFixed(1)}G · friction ${s.friction.toFixed(2)} · ${s.evalSeconds} s · ${s.population} per generation · brain ${run.layout.sizes.join('→')} · mutation ${Math.round(s.mutationRate * 100)}% / ${s.mutationSize}). Because nothing changes mid-run, anyone can redo the same evolution from your body and seed to check your record. Records count up to gen ${RULES.maxGen}.`)));
+    return;
+  }
   pane.append(el('p', { class: 'pane-note' }, tr('環境を変えると、次の世代から新しい条件で評価されます。生物がどう「適応」していくか観察してみよう。', 'Change the world and the next generations are tested under the new conditions. Watch how the creature adapts.')));
   pane.append(choiceRow(tr('地形', 'Terrain'), TERRAINS, s.terrain, v => changeEnv({ terrain: v })));
   pane.append(choiceRow(tr('目標', 'Goal'), OBJECTIVES, s.objective, v => changeEnv({ objective: v })));
@@ -733,7 +852,7 @@ function initLabUI() {
     $$('.pane').forEach(p => p.classList.toggle('active', p.dataset.pane === lab.tab));
     Object.keys(lab.dirty).forEach(k => { lab.dirty[k] = true; });
   }));
-  $('#lab-home').addEventListener('click', () => { saveCurrent(true); lab.worker && lab.worker.terminate(); lab.worker = null; show('home'); });
+  $('#lab-home').addEventListener('click', () => { closeLabWorker(); show('home'); });
   $('#lab-save').addEventListener('click', () => saveCurrent(false));
   $('#lab-menu').addEventListener('click', e => {
     const m = $('#lab-menu-pop');
@@ -742,14 +861,14 @@ function initLabUI() {
   });
   document.addEventListener('click', () => $('#lab-menu-pop').classList.add('hidden'));
   $('#m-export').addEventListener('click', () => { saveCurrent(true); exportRun(lab.run.id); });
-  $('#m-edit').addEventListener('click', () => { saveCurrent(true); lab.worker.terminate(); lab.worker = null; openBuilder(lab.run.blueprint, lab.run.name + tr('・改', ' II'), lab.run.settings); });
+  $('#m-edit').addEventListener('click', () => { const r = lab.run; openBuilder(r.blueprint, r.name + tr('・改', ' II'), r.settings, r.challenge ? chCtx(r.challenge.id, r.challenge.goal, r.settings) : null); });
   $('#m-help').addEventListener('click', showHelp);
   $('#m-rename').addEventListener('click', async () => {
     const v = await askText(tr('新しい名前', 'New name'), { value: lab.run.name, placeholder: tr('16文字まで', 'Up to 16 characters') });
     if (v && lab.run) { lab.run.name = v; $('#lab-name').textContent = lab.run.name; saveCurrent(true); }
   });
-  window.addEventListener('pagehide', () => { if (screen === 'lab') saveCurrent(true); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'lab') saveCurrent(true); });
+  window.addEventListener('pagehide', () => { if (screen === 'lab' || lab.worker) saveCurrent(true); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && (screen === 'lab' || lab.worker)) saveCurrent(true); });
   window.addEventListener('keydown', e => {
     if (screen !== 'lab' || e.target.tagName === 'INPUT') return;
     if (e.key === ' ') { e.preventDefault(); setMode(lab.mode === 'pause' ? lab.lastRunMode : 'pause'); }
@@ -796,6 +915,7 @@ function frame(t) {
   if (screen === 'home') renderDemo(dt);
   if (screen === 'build') builder.render();
   if (screen === 'arena') arena.frame(dt, t);
+  if (screen === 'challenge') chUI.frame(dt);
   if (screen === 'lab' && lab.run) {
     theater.update(dt);
     theater.render();
@@ -883,6 +1003,29 @@ const lobby = new Lobby({
   onData: d => { arena.online = d.creatures; },
 });
 
+// ════════════════════════════════════════════════════════════
+//  🏁 挑戦 (Beat #NNN)
+// ════════════════════════════════════════════════════════════
+/** 進化を止めて保存する (ラボの外で一時停止しているものも) */
+function closeLabWorker() {
+  if (lab.worker) { if (lab.run) saveCurrent(true); lab.worker.terminate(); lab.worker = null; }
+}
+const chUI = new ChallengeUI({
+  home: () => { closeLabWorker(); show('home'); },
+  remix: ch => openBuilder(ch.blueprint, tr(`#${ch.id} の改造`, `#${ch.id} remix`), ch.settings, chCtx(ch.id, ch.goal, ch.settings)),
+  design: ch => openBuilder(null, store.randomName(), ch.settings, chCtx(ch.id, ch.goal, ch.settings)),
+  random: ch => {
+    openBuilder(randomBody(), store.randomName(), ch.settings, chCtx(ch.id, ch.goal, ch.settings));
+    setHint(tr('🎲 おまかせの体です。「🎲 おまかせ」で別の体に', '🎲 A random body. Tap "🎲 Random" for another one'), false, 5000);
+  },
+  resume: id => {
+    if (lab.worker && lab.run && lab.run.id === id) { show('lab'); setMode(lab.resumeMode || 'fast'); return; }
+    closeLabWorker(); resumeRun(id);
+  },
+  backToLab: () => { if (lab.worker && lab.run) { show('lab'); setMode(lab.resumeMode || 'fast'); } else show('home'); },
+});
+function openChallenge(q, opts = {}) { closeLabWorker(); chUI.open(q, opts); show('challenge'); }
+
 // キャンバスの文字 (DotGothic16) は字ごとに分かれて届くので、使う字を先に読み込んでおく
 const CANVAS_LATIN = ' !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]_abcdefghijklmnopqrstuvwxyz{|}~—←↑→−⌐▁▶◠⚙⛰➡⤒·×';
 const CANVAS_CHARS = '—←↑→−⌐▁▶◠⚙⛰➡⤒、。「」〜あいかがきくぐけげこさしじすせそただっつてでとどなにのはびへべぼまみむやよらりるれろわをんアイエクグシスズタダットドニネノバビプヘムャュラリロンー一上下世丘並中了代以件伝伸位体作個値傾入全内出列前力動勢化収合同周品図固地大央姿子完容層平度徴必感成振接描新明更最有期本条横歩段決源点特省祖秒移第筋系終組統続縮置肉脳裏要覚触計記設試走足距跡跳躍軌転速進運遺部録長間陵階隠離面骨高（）＋0123456789mcptSTARTm.-+%';
@@ -903,7 +1046,8 @@ function init() {
   $('#btn-import').addEventListener('click', importRun);
   $('#btn-help').addEventListener('click', showHelp);
   $('#btn-settings').addEventListener('click', showSettings);
-  show('home');
+  const q = new URLSearchParams(location.search).get('challenge');
+  if (q != null) openChallenge(q || 'latest'); else show('home');
   requestAnimationFrame(frame);
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(() => {});
 }

@@ -7,8 +7,10 @@
      fast  … 高速: 全力で世代を回す
    ===================================================================== */
 import { Evolver } from './evo.js';
+import { runToFlag } from './challenge-core.js';
 
 let evo = null;
+let flagCm = null; // 挑戦モード: 毎世代のチャンピオンを旗までのタイムで測る (動画と同じ鼻先の測り方)
 let mode = 'pause';
 let allowance = 0;
 let timer = null;
@@ -22,6 +24,7 @@ function tick() {
   // 高速モードでは短時間にまとめて実行 (メッセージ受信の隙間は確保)
   do {
     const s = evo.runGeneration();
+    if (flagCm != null) s.ch = runToFlag(evo.bp, evo.layout, s.champ.genome, evo.envOf(), flagCm);
     if (mode === 'watch') allowance--;
     const transfer = [s.champ.genome.buffer];
     if (s.champ.parentGenome) transfer.push(s.champ.parentGenome.buffer);
@@ -38,12 +41,22 @@ function schedule() {
 onmessage = (ev) => {
   const m = ev.data;
   switch (m.type) {
-    case 'init':
-      evo = new Evolver(m.blueprint, m.settings, m.opts || {});
+    case 'init': {
+      const o = m.opts || {};
+      evo = new Evolver(m.blueprint, m.settings, o);
+      flagCm = o.challenge != null ? o.challenge : null;
+      // 挑戦の続きから: 同じ種で第0世代からやり直して、保存した世代まで黙って進める (決定論なので同じ集団に戻る)。
+      // こうすると「blueprint + 種」で記録をあとから確かめられる形のまま続けられる
+      const n = o.replay | 0;
+      for (let i = 0; i < n; i++) {
+        evo.runGeneration();
+        if (i % 5 === 4 || i === n - 1) postMessage({ type: 'replay', done: i + 1, total: n });
+      }
       allowance = 1;
       postMessage({ type: 'ready', sizes: evo.layout.sizes });
       schedule();
       break;
+    }
     case 'mode':
       mode = m.mode;
       if (mode === 'watch' && allowance < 1) allowance = 1;
@@ -54,7 +67,8 @@ onmessage = (ev) => {
       schedule();
       break;
     case 'env':
-      if (evo) evo.setEnv(m.env);
+      // 挑戦の進化は条件を変えない (変えると「blueprint + 種」で記録を確かめられなくなる)
+      if (evo && flagCm == null) evo.setEnv(m.env);
       break;
   }
 };

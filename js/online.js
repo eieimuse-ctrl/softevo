@@ -7,10 +7,13 @@
    データ (softevo-leaderboard プロジェクトの softevo9/v1 の下):
      creatures/{id} … 公開された生物
      stats/{id}     … 拍手 (サーバー側で加算)
+     challenges/{NNN}/entries/{id} … 挑戦「Beat #NNN」のランキングの記録 (体 + 進化の種 + 世代のチャンピオン)。
+                      だれでも書けるので、数字は見る人の端末で走らせ直して決め、世代数は進化のやり直しで確かめる
    ===================================================================== */
 import { brainLayout, genomeLength, validateBlueprint, OBJECTIVES } from './sim.js';
 import { b64ToF32, f32ToB64, uid } from './store.js';
 import { tr } from './i18n.js';
+import { checkEntry, ID_RE } from './challenge-core.js';
 
 const DEFAULT_DB = 'https://softevo-leaderboard-default-rtdb.asia-southeast1.firebasedatabase.app';
 const ROOT = 'softevo9/v1';
@@ -132,4 +135,21 @@ export async function withdraw(id) {
 
 export async function cheer(id) {
   await req(`stats/${encodeURIComponent(id)}`, { method: 'PATCH', body: { cheers: inc(1) } });
+}
+
+// ─── 挑戦のランキング ───
+/** 挑戦 ch (challenges/epNNN.json) の記録を取得して検証する。だめな記録は黙って捨てる */
+export async function fetchEntries(ch) {
+  if (!ID_RE.test(ch.id)) throw new OnlineError('http', 'bad id');
+  const raw = await req(`challenges/${ch.id}/entries`, { query: latest(300) });
+  const out = [];
+  for (const [id, x] of Object.entries(raw || {})) { const e = checkEntry(ch, id, x); if (e) out.push(e); }
+  return out;
+}
+
+/** 記録を登録する。body: { ch, bp, seed, best:{gen,g(b64)}, first, sns, user }。返り値は記録の ID */
+export async function submitEntry(chId, body) {
+  if (!ID_RE.test(chId)) throw new OnlineError('http', 'bad id');
+  const r = await req(`challenges/${chId}/entries`, { method: 'POST', body: { v: 1, ...body, ownerId: profile().id, created: Date.now() } });
+  return r && r.name;
 }
