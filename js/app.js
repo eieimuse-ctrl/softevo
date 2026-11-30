@@ -18,6 +18,7 @@ import { $, $$, el, toast, confirmDialog, infoDialog, askText, fitCanvas, clamp,
 import { tr, isEn, LANG, setLang, applyStaticText, genLabel } from './i18n.js';
 import { ChallengeUI, loadIndex, isOpen, challengeCard, attemptsOf } from './challenge.js';
 import { sizeError, RULES, fasterThan } from './challenge-core.js';
+import { initTrack, track } from './track.js';
 
 // ════════════════════════════════════════════════════════════
 //  画面切り替え
@@ -207,6 +208,7 @@ function initBuilderUI() {
   $('#btn-evolve').addEventListener('click', () => {
     const err = validateBlueprint(builder.bp);
     if (err) return setHint(err, true);
+    track('e'); // どのリンクから来た人が進化を始めたか (匿名)
     const name = ($('#creature-name').value || '').trim() || store.randomName();
     if (buildCh && sizeError(builder.bp)) return setHint($('#build-error').textContent, true);
     const run = newRun(cloneBlueprint(builder.bp), name, buildSettings);
@@ -1053,6 +1055,7 @@ const CANVAS_LATIN = ' !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWX
 const CANVAS_CHARS = '—←↑→−⌐▁▶◠⚙⛰➡⤒、。「」〜あいかがきくぐけげこさしじすせそただっつてでとどなにのはびへべぼまみむやよらりるれろわをんアイエクグシスズタダットドニネノバビプヘムャュラリロンー一上下世丘並中了代以件伝伸位体作個値傾入全内出列前力動勢化収合同周品図固地大央姿子完容層平度徴必感成振接描新明更最有期本条横歩段決源点特省祖秒移第筋系終組統続縮置肉脳裏要覚触計記設試走足距跡跳躍軌転速進運遺部録長間陵階隠離面骨高（）＋0123456789mcptSTARTm.-+%';
 
 function init() {
+  initTrack(); // ?src= を読んで、来た人を数える (URL からは外す: 人に送ったリンクに印が残らないように)
   applyStaticText();
   document.documentElement.classList.remove('i18n-wait');
   if (document.fonts && document.fonts.load) document.fonts.load('16px "DotGothic16"', isEn ? CANVAS_LATIN : CANVAS_CHARS).catch(() => {});
@@ -1068,8 +1071,11 @@ function init() {
   $('#btn-import').addEventListener('click', importRun);
   $('#btn-help').addEventListener('click', showHelp);
   $('#btn-settings').addEventListener('click', showSettings);
-  const q = new URLSearchParams(location.search).get('challenge');
-  if (q != null) openChallenge(q || 'latest'); else show('home');
+  // ?go=today: 動画に出す短い URL (softevo.app) の転送先。いまは公開中の最新の挑戦 (Race Day が始まったらレースを優先)
+  const P = new URLSearchParams(location.search), q = P.get('challenge'), go = P.get('go');
+  if (q != null) openChallenge(q || 'latest');
+  else if (go === 'today' || go === 'latest') openChallenge('latest');
+  else show('home');
   requestAnimationFrame(frame);
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(() => {});
 }

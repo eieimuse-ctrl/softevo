@@ -17,6 +17,7 @@ import { drawThumb } from './world.js';
 import * as online from './online.js';
 import * as store from './store.js';
 import { $, $$, el, toast, confirmDialog } from './ui.js';
+import { track } from './track.js';
 import { tr, isEn, genLabel } from './i18n.js';
 import {
   RULES, SNS, SNS_NAME, ID_RE, envOf, runToFlag, measureEntry, officialEntry, matchesVideo, rankBoards,
@@ -153,6 +154,7 @@ export class ChallengeUI {
     try {
       const u = new URL(location.href);
       u.searchParams.set('challenge', id);
+      u.searchParams.delete('go');
       history.replaceState(null, '', u.pathname + u.search);
     } catch { /* ignore */ }
   }
@@ -601,6 +603,7 @@ export class ChallengeUI {
       const b = bodyOf();
       try {
         await online.putEntry(ch.id, b);
+        track('s'); // どのリンクから来た人が送ったか (匿名)
         jset(HANDLE, { sns: b.sns, user: b.user });
         const all = jget(REG, {}); all[ch.id] = { runId, best: best.gen, first: first ? first.gen : null, fp: j.fp, at: Date.now() }; jset(REG, all);
         toast(srv === 'has' ? tr('📤 ランキングの登録を置き換えました', '📤 Your ranking entry was replaced') : tr('📤 ランキングに送りました', '📤 Sent to the ranking'));

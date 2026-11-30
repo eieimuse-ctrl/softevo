@@ -16,7 +16,8 @@
 ├─ fonts/          DotGothic16 (SIL OFL 1.1、必要な文字の分だけ読み込まれる)
 ├─ softevo9/       旧URLからの転送
 ├─ challenges/     🏁 挑戦のデータ (index.json + epNNN.json。evolab-assets の reel/make-challenge.mjs が書き出す)
-├─ tools/          verify-board.mjs: 挑戦のランキングを手元で全部確かめる
+├─ tools/          verify-board.mjs: 挑戦のランキングを手元で全部確かめる / make-og.mjs: プレビュー画像
+├─ stats.html      どのリンクから何人来たか (オーナー用)
 └─ js/
    ├─ sim.js        決定論的な物理 + 脳 (Worker と画面で共有)
    ├─ evo.js        遺伝的アルゴリズム + 系統(クレード)追跡
@@ -32,6 +33,7 @@
    ├─ challenge.js  🏁 挑戦の画面 (動画の生き物・ランキング・対戦・送信)
    ├─ challenge-core.js  挑戦のきまり・記録の検証・順位 (画面 / Worker / Node で共有)
    ├─ verify-worker.js   記録の世代数を、進化のやり直しで確かめる Worker
+   ├─ track.js      どのリンクから来たかを数える (?src=)
    ├─ brainview.js  脳の可視化
    ├─ charts.js     推移グラフ / 歩容図 / ミュラー図
    ├─ world.js      世界と生物の描画 (ドット絵)
@@ -174,6 +176,17 @@ node tools/verify-board.mjs 004 entries.json --out verified-004.json   # 保存�
   }
 }
 ```
+
+## 📊 どのリンクから来たか (到達数)
+
+リンクに `?src=印` を付けると、印ごとに「来た人・進化を始めた人・ランキングに送った人」を数えます (`js/track.js`)。
+
+- 数える場所: Firebase `softevo9/v1/visits/{日付 (JST)}/{印}/{v|e|s}` (サーバー側で +1)。匿名で、同じ端末・同じ日・同じ印・同じ種類は1回だけ
+- 印はその端末に7日間残る (来た日のあとで進化・送信しても数に入る)。印がなければ `direct`。開いたあと URL から印は外す (人に送ったリンクで別の人が数えられないように)
+- 見る画面: **`stats.html`** (日ごと・印ごとの表と、置き場所ごとのコピー用リンク)
+- 印の例: `yt-ch` (YouTube チャンネルのリンク)・`ig-bio`・`ig-story`・`ig-dm`・`tt-bio`・`yt-desc`・`app` (softevo.app の転送先)
+- `?go=today` はその日に開くもの (いまは公開中の最新の挑戦。Race Day が始まったらレース) を開く。softevo.app の転送先は `?go=today&src=app`
+- リンクのプレビュー: 題名・説明・`og:image` (og.png, 1200×630) は英語。画像は `node tools/make-og.mjs [回]` で書き出す
 
 ## 物理エンジンについて
 

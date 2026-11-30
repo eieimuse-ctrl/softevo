@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<!-- リンクのプレビュー画像 (og.png, 1200×630) の元。node tools/make-og.mjs で書き出す -->
+<link rel="stylesheet" href="../fonts/dotgothic16.css">
+<style>
+  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #0b0f24; }
+  body { font-family: 'DotGothic16', monospace; color: #c3cff0; position: relative;
+    background-image: linear-gradient(#131a3a 2px, transparent 2px), linear-gradient(90deg, #131a3a 2px, transparent 2px); background-size: 40px 40px; }
+  .left { position: absolute; left: 60px; top: 70px; width: 560px; }
+  .logo { font-size: 92px; line-height: 1; color: #f5f7ff; letter-spacing: 4px; text-shadow: 6px 6px 0 #05060e; }
+  .logo span { color: #3ee0a0; }
+  .lines { margin-top: 34px; font-size: 34px; line-height: 1.45; color: #f5f7ff; }
+  .lines .gold { color: #ffd35a; }
+  .free { position: absolute; left: 60px; bottom: 64px; font-size: 28px; color: #05060e; background: #3ee0a0; padding: 10px 18px; box-shadow: 6px 6px 0 #05060e; }
+  .handle { position: absolute; left: 60px; bottom: 22px; font-size: 22px; color: #8197cf; }
+  .stage { position: absolute; right: 40px; top: 60px; width: 520px; height: 510px; border: 4px solid #1e2a55; box-shadow: 8px 8px 0 #05060e; }
+  canvas { width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+<div class="left">
+  <div class="logo">SOFT<span>EVO</span></div>
+  <div class="lines">Design a creature.<br>Evolution teaches it to walk.<br><span class="gold">Race the AI from the videos.</span></div>
+</div>
+<div class="free">▶ Free in your browser · no download</div>
+<div class="handle">@softevolab · eieimuse-ctrl.github.io/softevo</div>
+<div class="stage"><canvas id="cv"></canvas></div>
+<script type="module">
+import { Creature, brainLayout } from '../js/sim.js';
+import { Camera, drawWorld, drawCreature } from '../js/world.js';
+import { fitCanvas } from '../js/ui.js';
+import { parseChallenge, envOf } from '../js/challenge-core.js';
+const ID = new URLSearchParams(location.search).get('ep') || '004';
+const ch = parseChallenge(await (await fetch(`../challenges/ep${ID}.json`)).json());
+const L = brainLayout(ch.blueprint, ch.settings), env = envOf(ch.settings);
+const c = new Creature(ch.blueprint, L, ch.genomes[String(ch.record.gen)], env);
+let n0 = -Infinity; for (let i = 0; i < c.n; i++) n0 = Math.max(n0, c.x[i]);
+// 旗の少し手前の瞬間 (旗に届く 0.45 秒前)
+const steps = Math.max(1, Math.round((ch.record.cross - 0.45) * 60));
+for (let i = 0; i < steps; i++) c.step();
+await document.fonts.ready;
+const { ctx, w, h } = fitCanvas(document.querySelector('#cv'), { px: 3 });
+const cam = new Camera();
+const [cx, cy] = c.centroid(), flag = n0 + ch.goal * 100;
+cam.zoom = 1.25; cam.x = (cx + flag) / 2 - 10; cam.y = 60;
+drawWorld(ctx, cam, w, h, 'flat', { startX: c.startX, record: { x: flag, label: `${ch.goal} m` } });
+ctx.save(); cam.apply(ctx, w, h); drawCreature(ctx, c, {}); ctx.restore();
+setTimeout(() => { window.__ogReady = true; }, 300);
+</script>
+</body>
+</html>
