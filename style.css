@@ -460,7 +460,16 @@ body.ch-run .lab-grid { height: calc(100dvh - var(--top-h) - 24px - 48px - env(s
 .ch-row-who small { white-space: nowrap; font-size: 11px; color: var(--n5); }
 .ch-row-who .st-ok, .ch-row-who .st-video { color: var(--accent); }
 .ch-row-who .warn { color: var(--danger); }
-.ch-row .btn { grid-area: btn; }
+.ch-row-btns { grid-area: btn; display: flex; flex-direction: column; gap: 4px; }
+.ch-row-btns .btn { white-space: nowrap; }
+.ch-row-btns .ch-del { color: #ffc2ca; border-color: var(--danger); }
+.ch-rule { margin: 0; padding: 6px 10px; font-size: 12px; line-height: 1.55; color: var(--n7); border-bottom: 2px dashed var(--n3); }
+.ch-mine-note { margin: 0 0 4px; font-size: 11px; line-height: 1.5; color: var(--n5); }
+.ch-att-main .ch-reg { color: var(--gold); }
+.ch-send-status { font-size: 13px; line-height: 1.5; margin: 8px 0 4px; }
+.ch-send-status b { color: var(--accent); font-weight: normal; }
+.ch-send-err { font-size: 12px; line-height: 1.5; margin: 4px 0 0; color: #ffc2ca; }
+.ch-send-err:empty, .ch-send-status:empty { display: none; }
 .ch-board-panel .panel-note p { margin: 0 0 4px; }
 .ch-send-note { font-size: 12px; line-height: 1.6; }
 
@@ -477,6 +486,7 @@ body.ch-run .lab-grid { height: calc(100dvh - var(--top-h) - 24px - 48px - env(s
   .chb-btns .btn { flex: 1; }
   .ch-row { padding: 6px 6px; column-gap: 6px; grid-template-columns: 22px 56px minmax(0, 1fr) auto; }
   .ch-thumb { width: 56px; height: 38px; }
-  .ch-row-main small { display: none; }
+  .ch-row-main { flex-direction: column; align-items: flex-start; gap: 0; }
+  .ch-row-main small { max-width: 100%; font-size: 11px; }
   .ch-row-who { flex-direction: column; gap: 0; }
 }

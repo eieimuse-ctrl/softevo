@@ -7,13 +7,14 @@
    データ (softevo-leaderboard プロジェクトの softevo9/v1 の下):
      creatures/{id} … 公開された生物
      stats/{id}     … 拍手 (サーバー側で加算)
-     challenges/{NNN}/entries/{id} … 挑戦「Beat #NNN」のランキングの記録 (体 + 進化の種 + 世代のチャンピオン)。
+     challenges/{NNN}/entries/{端末のID} … 挑戦「Beat #NNN」のランキングの記録 (体 + 進化の種 + 世代のチャンピオン)。
+                      鍵が端末のIDなので、1つの端末からは挑戦ごとに1件 (送り直すと PUT で置き換え)。
                       だれでも書けるので、数字は見る人の端末で走らせ直して決め、世代数は進化のやり直しで確かめる
    ===================================================================== */
 import { brainLayout, genomeLength, validateBlueprint, OBJECTIVES } from './sim.js';
 import { b64ToF32, f32ToB64, uid } from './store.js';
 import { tr } from './i18n.js';
-import { checkEntry, ID_RE } from './challenge-core.js';
+import { checkEntry, ownerKey, ID_RE } from './challenge-core.js';
 
 const DEFAULT_DB = 'https://softevo-leaderboard-default-rtdb.asia-southeast1.firebasedatabase.app';
 const ROOT = 'softevo9/v1';
@@ -147,9 +148,26 @@ export async function fetchEntries(ch) {
   return out;
 }
 
-/** 記録を登録する。body: { ch, bp, seed, best:{gen,g(b64)}, first, sns, user }。返り値は記録の ID */
-export async function submitEntry(chId, body) {
-  if (!ID_RE.test(chId)) throw new OnlineError('http', 'bad id');
-  const r = await req(`challenges/${chId}/entries`, { method: 'POST', body: { v: 1, ...body, ownerId: profile().id, created: Date.now() } });
-  return r && r.name;
+/** 自分の記録の鍵 (= この端末のID)。挑戦ごとにこの鍵の1件だけ */
+export const myEntryKey = () => ownerKey(profile().id);
+/** 送る記録の形 (持ち主と時刻をつける)。body: { ch, bp, seed, best:{gen,g(b64)}, first, sns, user } */
+export const entryBody = body => ({ v: 1, ...body, ownerId: profile().id, created: Date.now() });
+/** サーバーにある自分の登録 (検証した形)。なければ null */
+export async function fetchMyEntry(ch) {
+  const key = myEntryKey();
+  if (!ID_RE.test(ch.id) || !key) return null;
+  const x = await req(`challenges/${ch.id}/entries/${key}`);
+  return x ? checkEntry(ch, key, x) : null;
+}
+/** 登録する / 置き換える。いつも同じ鍵へ PUT するので、何度送っても1件のまま。返り値は記録の鍵 */
+export async function putEntry(chId, body) {
+  const key = myEntryKey();
+  if (!ID_RE.test(chId) || !key) throw new OnlineError('http', 'bad id');
+  await req(`challenges/${chId}/entries/${key}`, { method: 'PUT', body: entryBody(body) });
+  return key;
+}
+/** 記録を消す (画面からは自分の記録にしか出さない) */
+export async function deleteEntry(chId, key) {
+  if (!ID_RE.test(chId) || typeof key !== 'string' || !/^[-A-Za-z0-9_]{1,40}$/.test(key)) throw new OnlineError('http', 'bad id');
+  await req(`challenges/${chId}/entries/${key}`, { method: 'DELETE' });
 }
