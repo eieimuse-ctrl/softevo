@@ -16,7 +16,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseChallenge, checkEntry, measureEntry, verifyEntry, officialEntry, matchesVideo, rankBoards, SNS_NAME } from '../js/challenge-core.js';
+import { parseChallenge, checkEntry, measureEntry, verifyEntry, officialEntry, matchesVideo, rankBoards, onePerOwner, SNS_NAME } from '../js/challenge-core.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -35,9 +35,13 @@ const off = measureEntry(ch, officialEntry(ch));
 console.log(`#${id}: 旗 ${ch.goal} m・動画の記録 第${ch.record.gen}世代 ${ch.record.cross} 秒 / ${ch.record.dist} m → この環境で走らせ直すと ${off.best.cross} 秒 / ${(off.best.dist / 100).toFixed(3)} m (${matchesVideo(ch, off) ? '一致' : '★不一致'})`);
 console.log(`記録 ${items.length} 件を確かめます (世代数の確認は進化のやり直しなので、世代が多いと時間がかかります)`);
 const results = [], ok = [off];
+// 1つの端末 (ownerId) から1件: 鍵が端末のIDの登録を優先し、なければいちばん新しいもの (ゲームの表示と同じ)
+const valid = items.map(([key, x]) => checkEntry(ch, key, x)).filter(Boolean);
+const kept = new Set(onePerOwner(valid).map(e => e.id));
 for (const [key, x] of items) {
   const e = checkEntry(ch, key, x);
   if (!e) { results.push({ id: key, valid: false }); console.log(`  ✗ ${key}: 形が正しくない (捨てる)`); continue; }
+  if (!kept.has(e.id)) { results.push({ id: key, valid: true, duplicate: true, ownerId: e.ownerId, raw: x }); console.log(`  – ${key}: 同じ端末 (${e.ownerId}) の古い登録 (数えない)`); continue; }
   measureEntry(ch, e);
   const t0 = Date.now(), v = verifyEntry(ch, e);
   const who = e.user ? `@${e.user}${e.sns ? ` (${SNS_NAME[e.sns]})` : ''}` : '名無し';
@@ -50,7 +54,7 @@ for (const [key, x] of items) {
 const B = rankBoards(ok);
 const line = (e, i, r) => `${String(i + 1).padStart(2)}. ${e.official ? `#${id} (動画)` : e.user ? `@${e.user}` : '名無し'}  第${r.gen}世代  ${r.cross != null ? `${r.cross.toFixed(3)} 秒` : `${(r.dist / 100).toFixed(2)} m`}`;
 console.log('\n⚡ 速さ (確かめられたものだけ)'); B.speed.slice(0, 10).forEach((e, i) => console.log('  ' + line(e, i, e.best)));
-console.log('🧬 世代数 (確かめられたものだけ)'); B.gen.slice(0, 10).forEach((e, i) => console.log('  ' + line(e, i, e.first)));
+console.log('🧬 最少GEN = 旗に初めて届いた世代 (確かめられたものだけ)'); B.gen.slice(0, 10).forEach((e, i) => console.log('  ' + line(e, i, e.first)));
 if (out) {
   fs.writeFileSync(out, JSON.stringify({ format: 'softevo-board-archive/1', challenge: id, checked: new Date().toISOString(), results }, null, 1) + '\n');
   console.log(`\n→ ${out}`);

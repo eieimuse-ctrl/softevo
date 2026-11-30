@@ -91,8 +91,15 @@ export function cleanBlueprint(bp) {
   if (validateBlueprint(clean) || sizeError(clean)) return null;
   return clean;
 }
-/** SNS のユーザー名: 英数字と . _ だけ・30文字まで (先頭の @ は外す) */
-export const cleanUser = s => (typeof s === 'string' ? s.trim().replace(/^@+/, '').replace(/[^A-Za-z0-9._]/g, '').slice(0, 30) : '');
+/**
+ * SNS のユーザー名: 文字・数字と . _ - · だけ、30文字まで (TikTok / Instagram / YouTube のハンドルで使える文字)。
+ * 入力した文字は書き換えずにそのまま保存・表示する。外すのは先頭の @ と前後の空白だけで、
+ * 使えない文字が入っていたら黙って消さずに、送る前に知らせる (userOK)
+ */
+export const USER_RE = /^[\p{L}\p{M}\p{N}._\-·]{1,30}$/u;
+export const normUser = s => (typeof s === 'string' ? s.trim().replace(/^@+/, '') : '');
+export const userOK = u => u === '' || USER_RE.test(u);
+const OWNER_RE = /^[a-z0-9]{8,40}$/i;
 
 // ─── ランキングの記録 ───
 /**
@@ -123,8 +130,9 @@ export function checkEntry(ch, id, x) {
   if (first && first.gen > best.gen) return null;
   const sns = SNS.includes(x.sns) ? x.sns : '';
   return {
-    id: String(id).slice(0, 40), ch: ch.id, bp, seed: x.seed, best, first, sns, user: cleanUser(x.user),
-    ownerId: typeof x.ownerId === 'string' ? x.ownerId.replace(/[^a-z0-9]/gi, '').slice(0, 40) : '',
+    id: String(id).slice(0, 40), ch: ch.id, bp, seed: x.seed, best, first, sns,
+    user: typeof x.user === 'string' && USER_RE.test(x.user) ? x.user : '', // 使えない文字の名前は (削って変えずに) 出さない
+    ownerId: typeof x.ownerId === 'string' && OWNER_RE.test(x.ownerId) ? x.ownerId : '',
     created: Number.isFinite(x.created) ? x.created : 0,
   };
 }
@@ -148,6 +156,43 @@ export function matchesVideo(ch, e) {
   const r = e.best;
   return r.cross != null && Math.abs(r.cross - ch.record.cross) < 0.002 && Math.abs(r.dist / 100 - ch.record.dist) < 0.002;
 }
+
+// ─── 1つの端末から挑戦ごとに1件 ───
+/**
+ * 端末のID (online.js の profile().id) → ランキングでの記録の鍵。
+ * 記録はいつも challenges/{NNN}/entries/{端末のID} に書く (PUT) ので、送り直すと置き換わり、1つの端末からは1件だけになる
+ */
+export const ownerKey = id => (typeof id === 'string' && OWNER_RE.test(id) ? id : null);
+/**
+ * 同じ持ち主 (ownerId) の記録は1件にする: 持ち主の鍵 (記録の ID = ownerId) にあるものを優先し、なければいちばん新しいもの。
+ * 以前の版は送るたびに新しい ID で追加していたので、同じ持ち主の記録が複数残っていることがある
+ */
+export function onePerOwner(list) {
+  const out = [], by = new Map();
+  const rank = e => (e.id === e.ownerId ? 1 : 0);
+  for (const e of list) {
+    if (!e.ownerId) { out.push(e); continue; }
+    const c = by.get(e.ownerId);
+    if (!c || rank(e) > rank(c) || (rank(e) === rank(c) && e.created > c.created)) by.set(e.ownerId, e);
+  }
+  return out.concat([...by.values()]);
+}
+/** 遺伝子・文字列の指紋 */
+export function hashG(g) {
+  const u = new Uint32Array(g.buffer, g.byteOffset, g.length);
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < u.length; i++) { h ^= u[i]; h = Math.imul(h, 16777619) >>> 0; }
+  return h.toString(36);
+}
+export function hashS(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  return h.toString(36);
+}
+/** 記録の中身 (体・種・2つの世代の脳) の指紋。検証の結果を覚えておく鍵・同じ記録の重複を外すのに使う */
+export const recordKey = e => `${e.ch}/${e.seed}/${e.best.gen}/${hashG(e.best.g)}/${e.first ? `${e.first.gen}/${hashG(e.first.g)}` : '-'}/${hashS(JSON.stringify(e.bp))}`;
+/** 登録の指紋 (記録 + 名前 + SNS)。これが同じなら送り直しても何も変わらないので、書き込まない */
+export const entryPrint = e => `${recordKey(e)}|${e.user}|${e.sns}`;
 
 // ─── 並べ方 ───
 /** 速さ: 旗に届いたものが上 (タイムの短い順)、届かなかったものはその下 (距離の長い順) */

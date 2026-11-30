@@ -16,11 +16,11 @@ import { Theater } from './theater.js';
 import { drawThumb } from './world.js';
 import * as online from './online.js';
 import * as store from './store.js';
-import { $, $$, el, toast } from './ui.js';
+import { $, $$, el, toast, confirmDialog } from './ui.js';
 import { tr, isEn, genLabel } from './i18n.js';
 import {
   RULES, SNS, SNS_NAME, ID_RE, envOf, runToFlag, measureEntry, officialEntry, matchesVideo, rankBoards,
-  matchesReplay, parseChallenge, cleanUser, f32ToB64, b64ToF32, fasterThan,
+  matchesReplay, parseChallenge, normUser, userOK, checkEntry, onePerOwner, recordKey, entryPrint, f32ToB64, b64ToF32, fasterThan,
 } from './challenge-core.js';
 
 const BASE = new URL('../challenges/', import.meta.url).href; // index.html の隣の challenges/
@@ -67,19 +67,9 @@ const fmtRec = r => (r.cross != null ? fmtT(r.cross) : tr(`届かず ${fmtM(r.di
 const whenJST = iso => `${new Date(iso).toLocaleString(isEn ? 'en-US' : 'ja-JP', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tokyo' })} JST`;
 const nose = u => { let m = -Infinity; for (let i = 0; i < u.n; i++) m = Math.max(m, u.x[i]); return m - u.nose0; };
 const tagOf = ch => `#${ch.id}`;
-/** 遺伝子・体の指紋 (検証の結果を覚えておく鍵・同じ記録の重複を外す) */
-function hashG(g) {
-  const u = new Uint32Array(g.buffer, g.byteOffset, g.length);
-  let h = 2166136261 >>> 0;
-  for (let i = 0; i < u.length; i++) { h ^= u[i]; h = Math.imul(h, 16777619) >>> 0; }
-  return h.toString(36);
-}
-function hashS(str) {
-  let h = 2166136261 >>> 0;
-  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
-  return h.toString(36);
-}
-const entryKey = e => `${e.ch}/${e.seed}/${e.best.gen}/${hashG(e.best.g)}/${e.first ? `${e.first.gen}/${hashG(e.first.g)}` : '-'}/${hashS(JSON.stringify(e.bp))}`;
+/** 記録の中身の指紋 (検証の結果を覚えておく鍵・同じ記録の重複を外す) */
+const entryKey = recordKey;
+const firstLabel = gen => tr(`初到達 ${genLabel(gen)}`, `1st flag: gen ${gen}`);
 /** 鼻先のスタート位置 (体で決まる。脳には関係しない) */
 function noseStart(bp, L, g, env) {
   const c = new Creature(bp, L, g, env);
@@ -88,7 +78,11 @@ function noseStart(bp, L, g, env) {
 }
 
 // ─── 端末に覚えておくもの ───
-const VKEY = 'softevo9/ch-verify', SENT = 'softevo9/ch-sent', HANDLE = 'softevo9/ch-handle';
+const VKEY = 'softevo9/ch-verify', HANDLE = 'softevo9/ch-handle';
+// 最後に送った登録 (挑戦ごと): { [NNN]: { runId, best, first, fp, at } }。fp = 登録の指紋 (変わっていなければ書かない)
+const REG = 'softevo9/ch-reg';
+// 以前の版の送信の記録 ({ [runId]: { id } })。その id の記録は古い形 (同じ端末から何件も) なので、見つけたら消す
+const SENT = 'softevo9/ch-sent';
 const jget = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch { return d; } };
 const jset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 容量不足でも遊べる */ } };
 
@@ -110,6 +104,7 @@ export class ChallengeUI {
     this.hooks = hooks;
     this.ch = null; this.meta = null; this.tab = 'speed';
     this.entries = null; this.official = null; this.error = null; this.hidden = 0;
+    this.raw = []; this.mine = null; this.boardState = 'loading'; this.loadSeq = 0;
     this.vcache = jget(VKEY, {});
     this.vstate = new Map();
     this.worker = null; this.job = null;
@@ -125,7 +120,7 @@ export class ChallengeUI {
   async open(q, opts = {}) {
     this.opts = opts;
     this.stopVerify();
-    this.ch = null; this.entries = null; this.result = null;
+    this.ch = null; this.entries = null; this.result = null; this.mine = null; this.raw = []; this.boardState = 'loading';
     $('#ch-title').textContent = tr('🏁 挑戦', '🏁 Challenge');
     $('#ch-sub').textContent = '';
     $('#ch-back-lab').classList.toggle('hidden', !opts.fromLab);
@@ -260,16 +255,24 @@ export class ChallengeUI {
     info.append(rec, acts, rules);
     const mine = attemptsOf(ch.id);
     if (mine.length) {
-      const box = el('div', { class: 'ch-mine' }, el('h4', {}, tr('あなたの挑戦', 'Your attempts')));
+      const box = el('div', { class: 'ch-mine' }, el('h4', {}, tr('あなたの挑戦', 'Your attempts')),
+        el('p', { class: 'ch-mine-note' }, tr(
+          '⚡ はいちばん速い世代の記録、🧬 は旗に初めて届いた世代 (初到達)。最少GENのランキングは初到達の世代で並びます。ランキングに載るのは最後に送った1件だけです。',
+          '⚡ is your fastest generation; 🧬 is the first generation that reached the flag. The Fewest-gens board ranks by that first generation. Only the record you sent last is on the ranking.')));
+      const reg = this.registeredRun(mine);
       for (const m of mine.slice(0, 4)) {
         const beat = m.chBest && m.chBest.cross != null && m.chBest.cross < ch.record.cross;
-        const sent = jget(SENT, {})[m.id];
+        let regText = null;
+        if (reg && reg.runId === m.id) {
+          const same = m.chBest && m.chBest.gen === reg.best && (m.chFirst ? m.chFirst.gen : null) === reg.first;
+          regText = same ? tr('📤 ランキングに登録中', '📤 On the ranking') : tr('📤 登録中 (その後の新しい記録あり。送ると置き換え)', '📤 On the ranking (newer record since — send to replace)');
+        }
         box.append(el('div', { class: `ch-att${beat ? ' beat' : ''}` },
           el('div', { class: 'ch-att-main' },
             el('b', {}, m.name),
-            el('small', {}, m.chBest ? `⚡ ${fmtRec(m.chBest)} (${genLabel(m.chBest.gen)})${m.chFirst ? ` · 🧬 ${tr(`はじめて旗: ${genLabel(m.chFirst.gen)}`, `first flag: gen ${m.chFirst.gen}`)}` : ''}` : tr('まだ記録なし', 'no record yet')),
+            el('small', {}, m.chBest ? `⚡ ${fmtRec(m.chBest)} (${genLabel(m.chBest.gen)})${m.chFirst ? ` · 🧬 ${firstLabel(m.chFirst.gen)}` : ''}` : tr('まだ記録なし', 'no record yet')),
             beat ? el('small', { class: 'ch-beat' }, tr(`✓ ${tagOf(ch)} に勝った`, `✓ beat ${tagOf(ch)}`)) : null,
-            sent ? el('small', { class: 'dim' }, tr(`📤 送信済み (${genLabel(sent.best)})`, `📤 sent (gen ${sent.best})`)) : null),
+            regText ? el('small', { class: 'ch-reg' }, regText) : null),
           el('div', { class: 'ch-att-btns' },
             el('button', { class: 'btn ghost small', onclick: () => this.hooks.resume(m.id) }, tr('▶ 続き', '▶ Continue')),
             m.chBest ? el('button', { class: 'btn ghost small', onclick: () => this.raceWith(null, m.id) }, tr('🏁 勝負', '🏁 Race')) : null,
@@ -279,34 +282,78 @@ export class ChallengeUI {
     }
   }
 
+  /**
+   * ランキングに載っている自分の登録が、どの挑戦 (run) のものか: { runId, best, first } か null。
+   * ランキングを読めたらその中身 (this.mine) を正とし、読めないとき (オフラインなど) は最後に送った記録で
+   */
+  registeredRun(mine) {
+    const reg = jget(REG, {})[this.ch.id] || null;
+    if (this.boardState !== 'ok') return reg;
+    const e = this.mine;
+    if (!e) return null; // ランキングに自分の登録がない (消した・消された)
+    let runId = reg && reg.fp === entryPrint(e) ? reg.runId : null;
+    if (!runId) { // 最後に送った記録が手元にない (以前の版で送ったなど) → 進化の種で探す (挑戦ごとにちがう乱数)
+      const m = mine.find(m => { const d = store.loadRun(m.id); return d && d.challenge && d.challenge.seed === e.seed; });
+      runId = m ? m.id : null;
+    }
+    return runId ? { runId, best: e.best.gen, first: e.first ? e.first.gen : null } : null;
+  }
+
   // ─── ランキング ───
   async loadBoard() {
     const ch = this.ch;
     if (!ch) return;
+    // 読み込みが重なったら (送信の直後・更新ボタンの連打など) 新しい方だけを使う。
+    // 古い方は途中でやめ、自分の配列にしか足さない (同じ行が2回並ばない)
+    const seq = ++this.loadSeq;
+    const stale = () => seq !== this.loadSeq || this.ch !== ch;
     this.stopVerify();
     this.error = null;
     const off = measureEntry(ch, officialEntry(ch));
     off.videoOK = matchesVideo(ch, off);
     this.official = off;
-    this.entries = [off];
+    const entries = [off];
+    this.entries = entries; this.boardState = 'loading';
     this.renderBoard(true);
     let list = [];
     try { list = await online.fetchEntries(ch); } catch (e) { this.error = e; }
-    if (this.ch !== ch) return;
-    // 同じ記録 (体・種・脳が同じ) が何度送られていても1件にまとめる (古い方を残す)。
-    // 自分の記録は消されてもこの端末の「あなたの挑戦」に残り、送り直せる
-    const seen = new Set();
-    const keep = [];
-    list.sort((a, b) => a.created - b.created);
-    for (const e of list) { const k = entryKey(e); if (seen.has(k)) continue; seen.add(k); e.key = k; keep.push(e); }
+    if (stale()) return;
+    this.boardState = this.error ? 'error' : 'ok';
+    this.raw = list;
+    // 1つの端末 (ownerId) から1件 (最新の登録)。そのうえで、同じ記録 (体・種・脳が同じ) を別の人が送っていたら先の方
+    const me = online.profile().id;
+    const owners = onePerOwner(list);
+    this.mine = owners.find(e => e.ownerId === me) || null;
+    const seen = new Set(), keep = [];
+    for (const e of owners.sort((a, b) => a.created - b.created)) { const k = entryKey(e); if (seen.has(k)) continue; seen.add(k); e.key = k; keep.push(e); }
+    this.cleanupLegacy(ch, list);
     // 走らせ直して測る (少しずつ。画面を止めない)
     for (let i = 0; i < keep.length; i += 4) {
-      for (const e of keep.slice(i, i + 4)) { measureEntry(ch, e); this.entries.push(e); }
+      for (const e of keep.slice(i, i + 4)) { measureEntry(ch, e); entries.push(e); }
       await new Promise(r => setTimeout(r, 0));
-      if (this.ch !== ch) return;
+      if (stale()) return;
     }
     this.renderBoard();
+    this.renderInfo(); // 「あなたの挑戦」の登録の印を、ランキングの中身に合わせる
     this.startVerify();
+  }
+  /**
+   * 以前の版は送るたびに新しい ID で追加していた。端末のIDの鍵に今の登録があるなら、
+   * 同じ端末の古い記録 (別の ID) は要らないので消す (自分の ownerId のものだけ)
+   */
+  cleanupLegacy(ch, list) {
+    const me = online.profile().id, key = online.myEntryKey();
+    if (!key || !list.some(e => e.id === key)) return;
+    const ids = new Set(list.filter(e => e.ownerId === me && e.id !== key).map(e => e.id));
+    const sent = jget(SENT, {}), runs = new Set(attemptsOf(ch.id).map(m => m.id));
+    let touched = false;
+    for (const [runId, s] of Object.entries(sent)) {
+      if (!runs.has(runId)) continue;
+      if (s && typeof s.id === 'string' && s.id !== key) ids.add(s.id);
+      delete sent[runId]; touched = true;
+    }
+    if (touched) jset(SENT, sent);
+    for (const id of ids) online.deleteEntry(ch.id, id).catch(() => { /* 次に開いたときにまた消す */ });
   }
 
   boards() {
@@ -325,6 +372,12 @@ export class ChallengeUI {
     const ch = this.ch, box = $('#ch-board');
     if (!ch || !this.entries) return;
     $$('#ch-tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === this.tab));
+    // ボードの並べ方を見出しのすぐ下に (最少GEN は「初到達の世代」で並ぶので、送った世代と違って見える)
+    $('#ch-rule').textContent = this.tab === 'gen'
+      ? tr('🧬 旗に初めて届いた世代 (初到達の世代) が少ない順に並びます。送った後に進化を続けても、この世代は変わりません。いちばん速いタイムを出した世代とは別です。',
+        '🧬 Ranked by the first generation that reached the flag. Evolving longer never changes it, and it is usually earlier than the generation of your fastest time.')
+      : tr('⚡ 旗に届くまでのタイムが速い順に並びます (届いていない記録は12秒で進んだ距離の順)。「第N世代」は、そのタイムを出した世代です。',
+        '⚡ Ranked by time to the flag (records that never reached it rank by distance in 12 s). "Gen N" is the generation that set the time.');
     const B = this.boards(), list = this.tab === 'gen' ? B.gen : B.speed;
     const me = online.profile().id;
     box.innerHTML = '';
@@ -340,13 +393,18 @@ export class ChallengeUI {
         ok: tr('✓ 検証済み', '✓ verified'), run: tr('検証中…', 'checking…'), wait: tr('未検証', 'not checked yet'),
         skip: tr('長すぎて未検証', 'too long to check here'),
       }[st] || '';
-      const main = this.tab === 'gen' ? genLabel(r.gen) : fmtRec(r);
-      const sub = this.tab === 'gen' ? `${fmtT(r.cross)} · ${fmtM(r.dist)}` : `${genLabel(r.gen)} · ${fmtM(r.dist)}`;
-      box.append(el('div', { class: `ch-row${e.official ? ' official' : ''}${e.ownerId && e.ownerId === me ? ' mine' : ''}` },
+      const isMine = !e.official && !!e.ownerId && e.ownerId === me;
+      const main = this.tab === 'gen' ? firstLabel(r.gen) : fmtRec(r);
+      const sub = this.tab === 'gen'
+        ? tr(`最速 ${fmtRec(e.best)} は${genLabel(e.best.gen)}`, `fastest ${fmtRec(e.best)} at gen ${e.best.gen}`)
+        : `${genLabel(r.gen)} · ${fmtM(r.dist)}`;
+      box.append(el('div', { class: `ch-row${e.official ? ' official' : ''}${isMine ? ' mine' : ''}` },
         el('span', { class: 'ch-rank' }, `${i + 1}`), cv,
         el('div', { class: 'ch-row-main' }, el('b', {}, main), el('small', {}, sub)),
         el('div', { class: 'ch-row-who' }, el('span', {}, who), el('small', { class: `st-${st}${st === 'video' && !e.videoOK ? ' warn' : ''}` }, stText)),
-        el('button', { class: 'btn ghost small', onclick: () => this.raceWith(e) }, tr('🏁 勝負', '🏁 Race'))));
+        el('div', { class: 'ch-row-btns' },
+          el('button', { class: 'btn ghost small', onclick: () => this.raceWith(e) }, tr('🏁 勝負', '🏁 Race')),
+          isMine ? el('button', { class: 'btn ghost small ch-del', onclick: () => this.deleteMine() }, tr('🗑 消す', '🗑 Remove')) : null)));
       requestAnimationFrame(() => drawThumb(cv, e.bp));
     });
     const notes = [];
@@ -466,45 +524,117 @@ export class ChallengeUI {
   }
 
   // ─── 記録を送る ───
+  // 1つの端末から挑戦ごとに1件 (鍵 = 端末のID に PUT)。送り直すと置き換え、中身が変わっていなければ書き込まない
   sendDialog(runId) {
     const ch = this.ch;
     if (!ch) return;
     const d = store.loadRun(runId);
     const best = attemptRecord(d, 'best'), first = attemptRecord(d, 'first');
     if (!best) return toast(tr('まだ記録がありません。進化させてから送ろう', 'No record yet. Evolve first'));
+    const key = online.myEntryKey();
     const prev = jget(HANDLE, { sns: '', user: '' });
+    const reg = jget(REG, {})[ch.id] || null; // この端末が最後に送った登録 (サーバーを確かめられないときに比べる)
     const back = el('div', { class: 'modal-back' });
-    const close = () => back.remove();
+    let closed = false;
+    const close = () => { closed = true; back.remove(); };
     const sns = el('select', { class: 'on-input' }, el('option', { value: '' }, tr('— なし —', '— none —')), ...SNS.map(k => el('option', { value: k }, SNS_NAME[k])));
-    sns.value = prev.sns || '';
-    const user = el('input', { class: 'on-input', maxlength: 31, placeholder: tr('ユーザー名 (任意)', 'username (optional)'), value: prev.user || '', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' });
-    const sent = jget(SENT, {})[runId];
-    const same = sent && sent.best === best.gen && sent.first === (first ? first.gen : null);
-    const ok = el('button', { class: 'btn primary', onclick: async () => {
-      ok.disabled = true;
-      const u = cleanUser(user.value), s = SNS.includes(sns.value) ? sns.value : '';
-      jset(HANDLE, { sns: s, user: u });
-      const pack = r => r && { gen: r.gen, g: f32ToB64(r.g), cross: r.cross, dist: Math.round(r.dist) };
+    sns.value = SNS.includes(prev.sns) ? prev.sns : '';
+    const user = el('input', { class: 'on-input', maxlength: 40, placeholder: tr('ユーザー名 (任意)', 'username (optional)'), autocapitalize: 'none', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false' });
+    user.value = typeof prev.user === 'string' ? prev.user : '';
+    const pack = r => r && { gen: r.gen, g: f32ToB64(r.g), cross: r.cross, dist: Math.round(r.dist) };
+    const bodyOf = () => ({ ch: ch.id, bp: d.blueprint, seed: d.challenge.seed, best: pack(best), first: pack(first), sns: SNS.includes(sns.value) ? sns.value : '', user: normUser(user.value) });
+    // サーバーの自分の登録: 'checking' → 'none' | 'has' (cur) | 'unknown' (読めない)
+    let srv = 'checking', cur = null, sending = false;
+    const err = el('p', { class: 'ch-send-err' });
+    const status = el('p', { class: 'ch-send-status' });
+    const ok = el('button', { class: 'btn primary', disabled: true }, tr('送る', 'Send'));
+    const judge = () => {
+      const b = bodyOf();
+      if (!userOK(b.user)) return { block: tr('名前に使えない文字があります。使えるのは文字・数字と . _ - だけです (空白や記号は使えません)。', "The name has characters that can't be used. Use letters, numbers and . _ - only (no spaces or symbols).") };
+      const e = key && checkEntry(ch, key, online.entryBody(b));
+      if (!e) return { block: tr('この記録は送れません (体か脳が大きすぎます)。', "This record can't be sent (the body or brain is too large).") };
+      const fp = entryPrint(e);
+      // 以前の版で送った登録 (鍵が端末のIDでない) は、中身が同じでも1件にまとめ直せるように送れる
+      const legacy = srv === 'has' && cur.id !== key;
+      const curFp = srv === 'has' ? entryPrint(cur) : srv === 'unknown' && reg ? reg.fp : null;
+      return { fp, legacy, same: !legacy && curFp === fp };
+    };
+    const update = () => {
+      const j = judge();
+      err.textContent = j.block || '';
+      ok.disabled = sending || srv === 'checking' || !!j.block || !!j.same;
+      ok.textContent = sending ? tr('送信中…', 'Sending…') : srv === 'has' && !j.same ? tr('置き換える', 'Replace') : tr('送る', 'Send');
+      status.innerHTML = '';
+      if (srv === 'checking') status.append(tr('いまの登録を確かめています…', 'Checking your current entry…'));
+      else if (j.same) status.append(el('b', {}, tr('✓ この内容で登録済みです (変更がないので送りません)', '✓ Already on the ranking exactly like this (nothing to send)')));
+      else if (srv === 'has') {
+        const c = cur, now = `⚡ ${fmtRec(c.best)} (${genLabel(c.best.gen)})${c.first ? ` · 🧬 ${firstLabel(c.first.gen)}` : ''}${c.user ? ` · @${c.user}` : ''}`;
+        status.append(tr(`いまの登録: ${now} → この内容に置き換わります`, `Current entry: ${now} → it will be replaced`));
+      } else if (srv === 'unknown') status.append(tr('いまの登録を確かめられませんでした (オフライン？)。', "Couldn't check your current entry (offline?)."));
+    };
+    user.addEventListener('input', update);
+    sns.addEventListener('change', update);
+    ok.addEventListener('click', async () => {
+      const j = judge();
+      if (sending || closed || srv === 'checking' || j.block || j.same) return; // 変わっていなければ書き込まない
+      sending = true; update();
+      const b = bodyOf();
       try {
-        const id = await online.submitEntry(ch.id, { ch: ch.id, bp: d.blueprint, seed: d.challenge.seed, best: pack(best), first: pack(first), sns: s, user: u });
-        const all = jget(SENT, {}); all[runId] = { id, best: best.gen, first: first ? first.gen : null, at: Date.now() }; jset(SENT, all);
-        toast(tr('📤 ランキングに送りました', '📤 Sent to the ranking'));
-        close(); this.renderInfo(); this.loadBoard();
-      } catch (e) { toast(e.message); ok.disabled = false; }
-    } }, same ? tr('もう一度送る', 'Send again') : tr('送る', 'Send'));
+        await online.putEntry(ch.id, b);
+        jset(HANDLE, { sns: b.sns, user: b.user });
+        const all = jget(REG, {}); all[ch.id] = { runId, best: best.gen, first: first ? first.gen : null, fp: j.fp, at: Date.now() }; jset(REG, all);
+        toast(srv === 'has' ? tr('📤 ランキングの登録を置き換えました', '📤 Your ranking entry was replaced') : tr('📤 ランキングに送りました', '📤 Sent to the ranking'));
+        close(); this.loadBoard(); // 以前の版の古い登録は、読み込みのときに消える (cleanupLegacy)
+      } catch (e) { toast(e.message); sending = false; update(); }
+    });
     back.append(el('div', { class: 'modal' },
       el('h3', {}, tr(`📤 ${tagOf(ch)} のランキングに送る`, `📤 Send to the ${tagOf(ch)} ranking`)),
-      el('p', {}, `⚡ ${tr('速さ', 'Speed')}: ${fmtRec(best)} (${genLabel(best.gen)})`),
-      el('p', {}, `🧬 ${tr('世代数', 'Generations')}: ${first ? tr(`${genLabel(first.gen)} ではじめて旗に届いた`, `first reached the flag in gen ${first.gen}`) : tr('まだ旗に届いていない', "hasn't reached the flag yet")}`),
+      el('p', {}, `⚡ ${tr('速さのボード', 'Fastest board')}: ${fmtRec(best)} (${genLabel(best.gen)})`),
+      el('p', {}, `🧬 ${tr('最少GENのボード', 'Fewest-gens board')}: ${first ? tr(`${firstLabel(first.gen)} (旗に初めて届いた世代で並びます)`, `${firstLabel(first.gen)} (ranked by the first generation that reached the flag)`) : tr('まだ旗に届いていないので載りません', "not listed (it hasn't reached the flag yet)")}`),
       el('label', { class: 'on-field' }, el('span', {}, 'SNS'), sns),
       el('label', { class: 'on-field' }, el('span', {}, tr('名前', 'Name')), user),
+      err, status,
+      el('p', { class: 'dim ch-send-note' }, tr(
+        'ランキングに載るのは、1つの端末から挑戦ごとに1件だけです。送り直すと前の登録と置き換わります。自分の行の「🗑 消す」で消せます。',
+        'Each device has one entry per challenge. Sending again replaces it, and 🗑 Remove on your row deletes it.')),
       el('p', { class: 'dim ch-send-note' }, tr(
         '公開されるもの: SNS とユーザー名 (入れた場合)・体・進化の種・この2つの世代の脳。だれでも走らせ直して記録を確かめられます。ログインはありません。',
         "What becomes public: the SNS and username (if you enter them), your body, the evolution seed and the brains of these two generations, so anyone can re-run and check the record. There's no login.")),
-      same ? el('p', { class: 'dim' }, tr('この記録は送信済みです。', 'This record has already been sent.')) : null,
       el('div', { class: 'modal-actions' }, el('button', { class: 'btn ghost', onclick: close }, tr('やめる', 'Cancel')), ok)));
     back.addEventListener('pointerdown', e => { if (e.target === back) close(); });
     document.body.append(back);
+    update();
+    // サーバーの自分の登録を確かめる。端末のIDの鍵になければ、以前の版で送った登録 (ランキングの自分の行) を「いまの登録」に
+    online.fetchMyEntry(ch).then(e => {
+      if (closed) return;
+      cur = e ? measureEntry(ch, e) : this.ch === ch && this.mine ? this.mine : null;
+      srv = cur ? 'has' : 'none';
+      update();
+    }).catch(() => { if (!closed) { srv = 'unknown'; update(); } });
+  }
+
+  /** 自分の登録をランキングから消す (この端末の挑戦はそのまま。あとで送り直せる) */
+  async deleteMine() {
+    const ch = this.ch;
+    if (!ch) return;
+    const yes = await confirmDialog(
+      tr(`🗑 ${tagOf(ch)} のランキングから消す`, `🗑 Remove from the ${tagOf(ch)} ranking`),
+      tr('ランキングから自分の登録を消します。この端末の挑戦 (生物と進化) は残るので、あとで送り直せます。', 'This removes your entry from the ranking. Your attempt stays on this device, so you can send it again later.'),
+      tr('消す', 'Remove'), true);
+    if (!yes || this.ch !== ch) return;
+    // 端末のIDの鍵 + 以前の版で同じ端末から送った記録 (ランキングにあるもの・この端末が覚えている ID)
+    const me = online.profile().id, key = online.myEntryKey();
+    const ids = new Set((this.raw || []).filter(e => e.ownerId === me).map(e => e.id));
+    if (key) ids.add(key);
+    const sent = jget(SENT, {}), runs = new Set(attemptsOf(ch.id).map(m => m.id));
+    for (const [runId, s] of Object.entries(sent)) if (runs.has(runId)) { if (s && typeof s.id === 'string') ids.add(s.id); delete sent[runId]; }
+    try {
+      await Promise.all([...ids].map(id => online.deleteEntry(ch.id, id)));
+      jset(SENT, sent);
+      const all = jget(REG, {}); delete all[ch.id]; jset(REG, all);
+      toast(tr('🗑 ランキングから消しました', '🗑 Removed from the ranking'));
+    } catch (e) { toast(e.message); }
+    if (this.ch === ch) this.loadBoard();
   }
 }
 
