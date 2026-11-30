@@ -39,6 +39,9 @@ function detectSaved() { try { return localStorage.getItem(KEY); } catch { retur
 /** HTML の固定の文言を英語に (data-en など)。日本語のときは何もしない */
 export function applyStaticText(root = document) {
   document.documentElement.lang = LANG;
+  // 題名: HTML は英語 (リンクのプレビュー・検索向け)。日本語の画面では data-ja に
+  const ti = document.querySelector('title');
+  if (ti && !isEn && ti.dataset.ja) document.title = ti.dataset.ja;
   if (!isEn) return;
   for (const e of root.querySelectorAll('[data-en]')) e.textContent = e.dataset.en;
   for (const e of root.querySelectorAll('[data-en-html]')) e.innerHTML = e.dataset.enHtml;

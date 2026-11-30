@@ -7,6 +7,7 @@
    データ (softevo-leaderboard プロジェクトの softevo9/v1 の下):
      creatures/{id} … 公開された生物
      stats/{id}     … 拍手 (サーバー側で加算)
+     visits/{日付}/{印}/{v|e|s} … どのリンクから何人来たか (track.js。匿名・数だけ)
      challenges/{NNN}/entries/{端末のID} … 挑戦「Beat #NNN」のランキングの記録 (体 + 進化の種 + 世代のチャンピオン)。
                       鍵が端末のIDなので、1つの端末からは挑戦ごとに1件 (送り直すと PUT で置き換え)。
                       だれでも書けるので、数字は見る人の端末で走らせ直して決め、世代数は進化のやり直しで確かめる
@@ -136,6 +137,27 @@ export async function withdraw(id) {
 
 export async function cheer(id) {
   await req(`stats/${encodeURIComponent(id)}`, { method: 'PATCH', body: { cheers: inc(1) } });
+}
+
+// ─── どのリンクから来たか (track.js / stats.html) ───
+/** 数を +1 (サーバー側で足す)。day: 'YYYY-MM-DD' (JST), src: 印, ev: 'v' 来た / 'e' 進化 / 's' 送信 / 'r' レース */
+export async function countVisit(day, src, ev) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^[a-z0-9][a-z0-9-]{0,23}$/.test(src) || !/^[a-z]$/.test(ev)) return;
+  await req(`visits/${day}`, { method: 'PATCH', body: { [`${src}/${ev}`]: inc(1) } });
+}
+/** 直近 days 日分の数: { 'YYYY-MM-DD': { src: { v, e, s } } } */
+export async function fetchVisits(days = 31) {
+  const raw = await req('visits', { query: latest(Math.max(1, Math.min(120, days))) });
+  const out = {};
+  for (const [day, bySrc] of Object.entries(raw || {})) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !bySrc || typeof bySrc !== 'object') continue;
+    for (const [src, c] of Object.entries(bySrc)) {
+      if (!/^[a-z0-9][a-z0-9-]{0,23}$/.test(src) || !c || typeof c !== 'object') continue;
+      const n = k => (Number.isFinite(c[k]) && c[k] >= 0 ? Math.floor(c[k]) : 0);
+      (out[day] ||= {})[src] = { v: n('v'), e: n('e'), s: n('s'), r: n('r') };
+    }
+  }
+  return out;
 }
 
 // ─── 挑戦のランキング ───

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b0f24">
+<title>Softevo 到達数</title>
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="fonts/dotgothic16.css">
+<style>
+  :root { --ink: #05060e; --n1: #0b0f24; --n2: #131a3a; --n3: #1e2a55; --n5: #4c64a3; --n7: #c3cff0; --white: #f5f7ff; --accent: #3ee0a0; --gold: #ffd35a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--n1); color: var(--n7); font: 14px/1.6 'DotGothic16', system-ui, sans-serif; padding: 14px 12px 40px; }
+  h1 { font-size: 20px; color: var(--white); margin: 0 0 4px; }
+  h2 { font-size: 16px; color: var(--accent); margin: 22px 0 8px; }
+  .dim { color: var(--n5); font-size: 12px; }
+  .seg { display: inline-flex; border: 2px solid var(--n3); margin: 8px 0; }
+  .seg button { background: var(--n2); color: var(--n7); border: 0; padding: 6px 12px; font: inherit; }
+  .seg button.on { background: var(--accent); color: var(--ink); }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { border-bottom: 1px solid var(--n3); padding: 5px 6px; text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--white); font-weight: normal; background: var(--n2); position: sticky; top: 0; }
+  .wrap { overflow-x: auto; border: 2px solid var(--n3); }
+  .big { font-size: 18px; color: var(--white); }
+  .card { background: var(--n2); border: 2px solid var(--n3); padding: 8px 10px; margin: 6px 0; }
+  .card b { color: var(--white); }
+  .link { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
+  .link input { flex: 1; min-width: 0; background: var(--ink); color: var(--n7); border: 2px solid var(--n3); padding: 6px; font: 12px monospace; }
+  .link button { background: var(--n3); color: var(--white); border: 0; padding: 7px 10px; font: inherit; }
+  .err { color: #ffc2ca; }
+  .zero { color: var(--n5); }
+</style>
+</head>
+<body>
+<h1>📊 Softevo 到達数（リンク別）</h1>
+<p class="dim">動画やプロフィールのリンクに付けた「印」（src）ごとに、ゲームに来た人・進化を始めた人・ランキングに送った人を数えています。匿名で、同じ端末は1日1回だけ数えます。だれでも書ける場所なので、数は目安です。日付は日本時間。</p>
+<div class="seg" id="range">
+  <button data-d="7" class="on">7日</button><button data-d="14">14日</button><button data-d="30">30日</button>
+</div>
+<div id="summary"></div>
+<h2>日ごと</h2>
+<p class="dim">「来た / 進化 / 送信」の順。0 は薄く表示。</p>
+<div class="wrap"><table id="daily"></table></div>
+
+<h2>リンクの一覧（コピー用）</h2>
+<p class="dim">置く場所ごとに印が違います。押すとコピーされます。</p>
+<div id="links"></div>
+
+<h2>印の意味</h2>
+<div id="legend" class="dim"></div>
+
+<script type="module">
+import { fetchVisits } from './js/online.js';
+
+const BASE = new URL('./', location.href).href; // https://eieimuse-ctrl.github.io/softevo/
+const SRC = {
+  'yt-ch': 'YouTube チャンネルのリンク',
+  'yt-desc': 'YouTube 長尺・関連動画の概要欄',
+  'ig-bio': 'Instagram プロフィールのリンク',
+  'ig-story': 'Instagram ストーリーズのリンク',
+  'ig-dm': 'Instagram DM の返信',
+  'tt-bio': 'TikTok プロフィール（1,000フォロワー後）',
+  'app': 'softevo.app（動画に出す短い URL）',
+  'direct': '印なし（ブックマーク・直接入力・共有されたリンクなど）',
+};
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let days = 7, data = null;
+
+async function load() {
+  $('#summary').innerHTML = '<p class="dim">読み込み中…</p>';
+  try { data = await fetchVisits(31); render(); }
+  catch (e) { $('#summary').innerHTML = `<p class="err">読み込めませんでした（${esc(e.message)}）。電波の良いところで開き直してください。</p>`; $('#daily').innerHTML = ''; }
+}
+function jst(ms) { return new Date(ms + 9 * 3600e3).toISOString().slice(0, 10); }
+function render() {
+  const list = [];
+  for (let i = 0; i < days; i++) list.push(jst(Date.now() - i * 86400e3));
+  const tot = {};
+  for (const d of list) for (const [src, c] of Object.entries(data[d] || {})) {
+    const t = (tot[src] ||= { v: 0, e: 0, s: 0 });
+    t.v += c.v; t.e += c.e; t.s += c.s;
+  }
+  const srcs = Object.keys(tot).sort((a, b) => tot[b].v - tot[a].v || a.localeCompare(b));
+  const all = srcs.reduce((a, s) => ({ v: a.v + tot[s].v, e: a.e + tot[s].e, s: a.s + tot[s].s }), { v: 0, e: 0, s: 0 });
+  $('#summary').innerHTML = `<div class="card"><b>直近${days}日の合計</b>（${list.at(-1)} 〜 ${list[0]}）<br>
+    <span class="big">来た ${all.v}</span>　進化 ${all.e}　送信 ${all.s}</div>` +
+    (srcs.length ? srcs.map(s => `<div class="card"><b>${esc(s)}</b> <span class="dim">${esc(SRC[s] || '')}</span><br>
+      来た ${tot[s].v}　進化 ${tot[s].e}　送信 ${tot[s].s}${tot[s].v ? `　<span class="dim">（進化した割合 ${Math.round(tot[s].e / tot[s].v * 100)}%）</span>` : ''}</div>`).join('')
+      : '<p class="dim">この期間はまだ記録がありません。</p>');
+  const cell = c => (c ? `${c.v} / ${c.e} / ${c.s}` : '<span class="zero">0 / 0 / 0</span>');
+  $('#daily').innerHTML = `<tr><th>日付</th>${srcs.map(s => `<th>${esc(s)}</th>`).join('')}</tr>` +
+    list.map(d => `<tr><td>${d.slice(5).replace('-', '/')}</td>${srcs.map(s => `<td>${cell((data[d] || {})[s])}</td>`).join('')}</tr>`).join('');
+}
+$('#range').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  days = +b.dataset.d;
+  for (const x of $('#range').children) x.classList.toggle('on', x === b);
+  if (data) render();
+});
+// コピー用のリンク
+const LINKS = [['yt-ch'], ['ig-bio'], ['ig-story'], ['ig-dm'], ['tt-bio'], ['yt-desc'], ['app']];
+$('#links').innerHTML = LINKS.map(([s]) => {
+  const url = `${BASE}?go=today&src=${s}`;
+  return `<div class="dim">${esc(SRC[s])}${s === 'app' ? '（Porkbun の転送先に入れる）' : ''}</div>
+    <div class="link"><input readonly value="${esc(url)}"><button data-u="${esc(url)}">コピー</button></div>`;
+}).join('');
+$('#links').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  try { await navigator.clipboard.writeText(b.dataset.u); b.textContent = '✓ コピー'; }
+  catch { const i = b.previousElementSibling; i.select(); b.textContent = '選択しました'; }
+  setTimeout(() => { b.textContent = 'コピー'; }, 1500);
+});
+$('#legend').innerHTML = Object.entries(SRC).map(([k, v]) => `<div><b>${esc(k)}</b> … ${esc(v)}</div>`).join('');
+load();
+</script>
+</body>
+</html>
