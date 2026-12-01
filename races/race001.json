@@ -1,0 +1,776 @@
+{
+ "format": "softevo-race/1",
+ "id": "001",
+ "ep": 12,
+ "title": "RACE DAY #1",
+ "release": "2026-12-08T10:00:00+09:00",
+ "next": "002",
+ "url": "https://eieimuse-ctrl.github.io/softevo/?race=001",
+ "distance": 9,
+ "limit": 12,
+ "settings": {
+  "population": 48,
+  "evalSeconds": 12,
+  "hidden": 12,
+  "hidden2": 0,
+  "mutationRate": 0.08,
+  "mutationSize": 0.35,
+  "terrain": "flat",
+  "objective": "distance",
+  "gravity": 1,
+  "friction": 0.85
+ },
+ "racers": [
+  {
+   "key": "ep001",
+   "ep": 1,
+   "tag": "#001",
+   "name": "FIRST STEPS",
+   "nameJa": "はじめの一歩",
+   "hue": 355,
+   "color": "RED",
+   "gen": 57,
+   "user": "",
+   "sns": "",
+   "blueprint": {
+    "nodes": [
+     {
+      "x": -15,
+      "y": 70
+     },
+     {
+      "x": 15,
+      "y": 70
+     },
+     {
+      "x": -15,
+      "y": 0
+     },
+     {
+      "x": 15,
+      "y": 0
+     },
+     {
+      "x": 35,
+      "y": 90
+     },
+     {
+      "x": -30,
+      "y": 60
+     }
+    ],
+    "edges": [
+     {
+      "a": 0,
+      "b": 1,
+      "type": "bone"
+     },
+     {
+      "a": 0,
+      "b": 2,
+      "type": "bone"
+     },
+     {
+      "a": 1,
+      "b": 2,
+      "type": "muscle"
+     },
+     {
+      "a": 1,
+      "b": 3,
+      "type": "bone"
+     },
+     {
+      "a": 0,
+      "b": 3,
+      "type": "muscle"
+     },
+     {
+      "a": 1,
+      "b": 4,
+      "type": "bone"
+     },
+     {
+      "a": 0,
+      "b": 4,
+      "type": "bone"
+     },
+     {
+      "a": 0,
+      "b": 5,
+      "type": "bone"
+     },
+     {
+      "a": 1,
+      "b": 5,
+      "type": "muscle"
+     }
+    ]
+   },
+   "settings": {
+    "population": 48,
+    "evalSeconds": 12,
+    "hidden": 12,
+    "hidden2": 0,
+    "mutationRate": 0.08,
+    "mutationSize": 0.35,
+    "terrain": "flat",
+    "objective": "distance",
+    "gravity": 1,
+    "friction": 0.85
+   },
+   "genome": "tt2Yvr6ZqL5JNp29FTmhPZhuEz4OaeQ+RYyEvgUgXr1Wz6O+rCbOvpjUY78o/zm/NA2LPkmV0L3wlsM+WYxEP4ME5D79WTC/rXe8Prcxi7/s6Y4989/2vrgqoT7/1e49SmaAvdK8oT5r7MI9+VtAv1bZhD5TTza/QMCaPremj7+u7si/EmpuP/eTRT+cAfS+XPnivgl3HD9rbZe9Yo9KPYidCr50JzQ+PRKwP8OdXj5l6yC/zudKvyDubb/5Zdo97vpavVmlgj6/UtS/RBNSv0RPAL+d9J2+8cntPoFKpD7tdMO+CTG1vcanCj+Atlc/JknZPgs0ML/saiu972EhvgN2OT0zuIS+e3vvvkysIz60lD6/lj0Evq1FCL+guWK8m62hvpaslz+7xYU/Y0dlvj2sJT/VioU+gQgjvj9nwT64Sgk/3xlNvm7ikL8iCU4+RiUJvsPdsT3dsy6/LHJLPxZkSj/Y5Wc/vfZ7vjJutT5QLxa+mBCovjoikL9jky2/GW5xvzLJhr4lvZM7UUe2vjQ3yjsCEBE/AaTqvj1bxT4fBIW/kd6mPRwq4j7eLx+/4iTBuyDrlL6JTme++72uvm1mrr5Ma4M/aAsDP2ywvT6yerk+YWkNP0ey4b4UcLa+rUAKvkeaub4ampa+5vxyvr9Lmr6Jiig/mPC/O/83u74AYeK+/7PpvlTsyz1jkjM875iPPPCCJ0DOtMU+aSC5v1t4hT3/hqE+OSMbP0urDb/edmS+OVIHPlROmD5Fdki/9RFBv95+i75fSSM/ujgFP/6HBj0XcwG/YOO6vgeOKb9KEEs/HhPzuwk3QT/6Ori/6kaavh7JhT7aTua++mNkvwmMyL7R4nY+SHeTvlGrmL6wvOS+FYGNvmsvlT5obYO+OFUUP5zPJ8CW9/u+vNoJPujA4j0fjme+B7k6vtX9Ij5gUZE9BV2ivq9dZL3Izy2/EndWPiOwZb/vV+29/XxfPU+OGD/lmxS+t0SzvWftCbxNMQ2/IAhFvuVTHL+3yO29pWwWPGDnkr6NRpu/80mSP4oqqT6urp0/b5vtvvcIgr5D/yU/yKMKPid8Kr+/eh2/NJwJP6FIqz436To/aR7uPuzKAD9mk7S+7nrivouC0T769JA/42OkPrZPZT95Kho/db8dv2yKxT6jifG+npoBwM8Luj4dUO6+H00mP/bMAT8o6g+/kH2Av99+Vb7+rbo+LeJcveBzCD9i40S+pCGEPw==",
+   "cross": 6.5,
+   "place": 2
+  },
+  {
+   "key": "ep002",
+   "ep": 2,
+   "tag": "#002",
+   "name": "STRIDER",
+   "nameJa": "ストライダー",
+   "hue": 25,
+   "color": "ORANGE",
+   "gen": 120,
+   "user": "",
+   "sns": "",
+   "blueprint": {
+    "nodes": [
+     {
+      "x": -40,
+      "y": 35
+     },
+     {
+      "x": -15,
+      "y": 25
+     },
+     {
+      "x": 15,
+      "y": 25
+     },
+     {
+      "x": 40,
+      "y": 35
+     },
+     {
+      "x": -25,
+      "y": 15
+     },
+     {
+      "x": 0,
+      "y": 15
+     },
+     {
+      "x": 30,
+      "y": 15
+     },
+     {
+      "x": -45,
+      "y": 0
+     },
+     {
+      "x": -10,
+      "y": 0
+     },
+     {
+      "x": 45,
+      "y": 0
+     },
+     {
+      "x": 60,
+      "y": 50
+     }
+    ],
+    "edges": [
+     {
+      "a": 0,
+      "b": 1,
+      "type": "bone"
+     },
+     {
+      "a": 1,
+      "b": 2,
+      "type": "bone"
+     },
+     {
+      "a": 2,
+      "b": 3,
+      "type": "bone"
+     },
+     {
+      "a": 0,
+      "b": 4,
+      "type": "bone"
+     },
+     {
+      "a": 1,
+      "b": 4,
+      "type": "bone"
+     },
+     {
+      "a": 1,
+      "b": 5,
+      "type": "bone"
+     },
+     {
+      "a": 2,
+      "b": 5,
+      "type": "bone"
+     },
+     {
+      "a": 4,
+      "b": 5,
+      "type": "bone"
+     },
+     {
+      "a": 2,
+      "b": 6,
+      "type": "bone"
+     },
+     {
+      "a": 3,
+      "b": 6,
+      "type": "bone"
+     },
+     {
+      "a": 5,
+      "b": 6,
+      "type": "muscle"
+     },
+     {
+      "a": 0,
+      "b": 2,
+      "type": "muscle"
+     },
+     {
+      "a": 1,
+      "b": 3,
+      "type": "muscle"
+     },
+     {
+      "a": 0,
+      "b": 7,
+      "type": "bone"
+     },
+     {
+      "a": 1,
+      "b": 7,
+      "type": "muscle"
+     },
+     {
+      "a": 1,
+      "b": 8,
+      "type": "bone"
+     },
+     {
+      "a": 0,
+      "b": 8,
+      "type": "muscle"
+     },
+     {
+      "a": 3,
+      "b": 9,
+      "type": "bone"
+     },
+     {
+      "a": 2,
+      "b": 9,
+      "type": "muscle"
+     },
+     {
+      "a": 3,
+      "b": 10,
+      "type": "bone"
+     },
+     {
+      "a": 2,
+      "b": 10,
+      "type": "bone"
+     }
+    ]
+   },
+   "settings": {
+    "population": 48,
+    "evalSeconds": 12,
+    "hidden": 12,
+    "hidden2": 0,
+    "mutationRate": 0.08,
+    "mutationSize": 0.35,
+    "terrain": "flat",
+    "objective": "distance",
+    "gravity": 1,
+    "friction": 0.85
+   },
+   "genome": "OpkAv60Bdj+qKJa95RO0v5dNTj9JHXG/UH/QvkYfA7+EvPY+PCHJPb1FXb2RqKG8ww1lPg88GL4gdwe+DrWQPlm+AT+E0VI+977uPnvTMb7dxzI/Ry8TvgILdT+2HVU/fGFYP1mEhj6G0fA9R+TpvoFXWz8FWZU/hrsXPu7Ibz9aAUY8C841vyIxjj+bmJU+kBIpPjvwqD7ROWY9rY0cP39HqD6HD5E/uMwqPp7eP75IBBy/KrVhv4lSRr8Lnbm/UtyKP9jdVT6dwOY+jPf9PUwRL78raB67bfYOwLM8i7+Ghs0+l120vq3Eob4hBn4/9E+rPK3W4D75QSC/UW+FPiSt6r8Tlso//mZLPWKy2z7dqoW+HaeAvB83tj4ou3o/a7qaP69LOz9/4/Y//ofJP6PrZD8bQ8m+H8QFPYGNQr70DJE/yQsPv/4SoL4QgWo8rAjlPK1MM78lUdo9sFhkP40VAz/E4lK/pRMbQOVfkL/NJcc+iuYNv8q2Ez6qnWG/pU3cPpOqYL+PpXY8TWiEPzH1jD4Lj0+/pirZvt8nBr/Z4Dg/YnG1PuWlNLzkP3O+nNnlvoEExD6mbbk/Lu8qvztQ676o+x2/ZTL8vvBw8z6umrM/Beh4PhXE/bt++UC/IB0LwPUujr5tWDy/N8F+vy3nbL+mUoU+MV1+v8dBqL5Si+S+dh2jv4yXmj+IvtA+DRLIvhTnxr5brYi9aiD3Pwyhtr9FA0Y/11CFvwfE2L+q6hG+FTPZv74w2j4Yc7+/rGIdP3gbhD8i0nc/QL0Rv4Tsuj99+WU+zebKPpDvtb5gn9I+842yv6qWLD0/Iui/VZR5vTdV+73wlnK/8Nbgv9UGfb9OEYI9KeldvxPx773Evu4+RxRCP/envb82Lvc+T9mnvg4XG7/9Du8/nCFvvuu0rD+Cmk+/iiyzv0XKUD0DMim/akkgv/oNy7+3J6O+vCuNv7uXXj8pqAW/OvHgvzLigD+BdZu+DLfevoZ8Bb+I1F+/yFoiwFijGr76EwO/tA6sPU84tj45Cog/jIMNPze+dr8kSge/WdckP84L+D41lv4+ZuElveklnD4WT4i+Prabvel5zL9aqbu+BtBPvzmoO74ULGw/bH5Nvz0pPj/1poA/gwFyvnYavr5w+X8/MwQXPtUfeb+nAQM/dITKPmWuLz7CMIM/DmOnv6RyEb6gkgg/A8KOPpZdfj+qaou/uZdAP05wL79EKoy/pT+2v7Khub0Rh829AnWFPa/DGL+le0y+ZGEVvVuDU79q7Ao/1Pp3viOGQb7ZMbk+QWRXPyKuTz8s2qa/TrpQPgJyz76h1Ho+BIX4PRnj/D6iVEs+p0X+PBZBjr/A33w/hl44vz5uyD0HMJg+RhpPvytu9D698t69uXbyPtubkD9dmya+MZ9mP4qtdT64JqQ/6se4PdRvEb+323A/UF08P/a9nD4tuaS+cb2hPkA7ND42VOg++9AlPxk6OL8QvaE/uzigPo0KcT4YaII8HlZBvx9TMj90Dt098WiDPudlMT4SQRTAC4Mdv616zj0e8yc/sBJrP5r0Sb4usgi/Sc1HPtJaRz/U63m/SUp7v1P0Fz+1/wi9/hLcvfWeU79d26C+PoK7vie+gr/rEkY9ukqNv2gBTD0ukiY9kfNaP1poQL6gG8U/knHWvpibjD9ZjWO/GymZP07rYb/fb2W/xDKlvgvXE7+ghBE/HRo1PqMAY7/f3sY+J2QkPnVikz/PfqU+u+b4vwmtoL9jeDI+0oe1PgO8Wr9/Anw/OVXXvlddlD++eQW+nFkIv1uUp759cQk/wayLvp4Kyz3biWK96k/nPwQfCj/f08m+3PLvPow9yL/qUN4+pAQmvSou975kMgk9655HwPMylb9d+Ga/il5KP8RQYz9i+O0+jNzBv03Q7z5XRwS/wwOyvt3Tdz/c/4m+dveUvyc8l77lhTS+zls4Pw==",
+   "cross": 10.117,
+   "place": 5
+  },
+  {
+   "key": "ep004",
+   "ep": 4,
+   "tag": "#004",
+   "name": "SPRING LEGS",
+   "nameJa": "バネ脚",
+   "hue": 50,
+   "color": "YELLOW",
+   "gen": 280,
+   "user": "",
+   "sns": "",
+   "blueprint": {
+    "nodes": [
+     {
+      "x": -30,
+      "y": 85
+     },
+     {
+      "x": 30,
+      "y": 85
+     },
+     {
+      "x": -50,
+      "y": 45
+     },
+     {
+      "x": -40,
+      "y": 0
+     },
+     {
+      "x": 50,
+      "y": 45
+     },
+     {
+      "x": 40,
+      "y": 0
+     },
+     {
+      "x": -15,
+      "y": 40
+     },
+     {
+      "x": -20,
+      "y": 0
+     },
+     {
+      "x": 15,
+      "y": 40
+     },
+     {
+      "x": 20,
+      "y": 0
+     },
+     {
+      "x": 0,
+      "y": 100
+     }
+    ],
+    "edges": [
+     {
+      "a": 0,
+      "b": 1,
+      "type": "bone"
+     },
+     {
+      "a": 0,
+      "b": 2,
+      "type": "bone"
+     },
+     {
+      "a": 2,
+      "b": 3,
+      "type": "bone"
+     },
+     {
+      "a": 1,
+      "b": 4,
+      "type": "bone"
+     },
+     {
+      "a": 4,
+      "b": 5,
+      "type": "bone"
+     },
+     {
+      "a": 0,
+      "b": 6,
+      "type": "bone"
+     },
+     {
+      "a": 6,
+      "b": 7,
+      "type": "bone"
+     },
+     {
+      "a": 1,
+      "b": 8,
+      "type": "bone"
+     },
+     {
+      "a": 8,
+      "b": 9,
+      "type": "bone"
+     },
+     {
+      "a": 0,
+      "b": 10,
+      "type": "bone"
+     },
+     {
+      "a": 1,
+      "b": 10,
+      "type": "bone"
+     },
+     {
+      "a": 0,
+      "b": 3,
+      "type": "muscle"
+     },
+     {
+      "a": 1,
+      "b": 5,
+      "type": "muscle"
+     },
+     {
+      "a": 0,
+      "b": 7,
+      "type": "muscle"
+     },
+     {
+      "a": 1,
+      "b": 9,
+      "type": "muscle"
+     },
+     {
+      "a": 3,
+      "b": 5,
+      "type": "muscle"
+     },
+     {
+      "a": 2,
+      "b": 8,
+      "type": "muscle"
+     },
+     {
+      "a": 4,
+      "b": 6,
+      "type": "muscle"
+     }
+    ]
+   },
+   "settings": {
+    "population": 48,
+    "evalSeconds": 12,
+    "hidden": 12,
+    "hidden2": 0,
+    "mutationRate": 0.08,
+    "mutationSize": 0.35,
+    "terrain": "flat",
+    "objective": "distance",
+    "gravity": 1,
+    "friction": 0.85
+   },
+   "genome": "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",
+   "cross": 8.967,
+   "place": 4
+  },
+  {
+   "key": "ep005",
+   "ep": 5,
+   "tag": "#005",
+   "name": "PLANK",
+   "nameJa": "板",
+   "hue": 120,
+   "color": "GREEN",
+   "gen": 97,
+   "user": "",
+   "sns": "",
+   "blueprint": {
+    "nodes": [
+     {
+      "x": -75,
+      "y": 25
+     },
+     {
+      "x": -25,
+      "y": 25
+     },
+     {
+      "x": 25,
+      "y": 25
+     },
+     {
+      "x": 75,
+      "y": 25
+     },
+     {
+      "x": -85,
+      "y": 0
+     },
+     {
+      "x": -55,
+      "y": 0
+     },
+     {
+      "x": 55,
+      "y": 0
+     },
+     {
+      "x": 85,
+      "y": 0
+     }
+    ],
+    "edges": [
+     {
+      "a": 0,
+      "b": 1,
+      "type": "bone"
+     },
+     {
+      "a": 1,
+      "b": 2,
+      "type": "bone"
+     },
+     {
+      "a": 2,
+      "b": 3,
+      "type": "bone"
+     },
+     {
+      "a": 0,
+      "b": 4,
+      "type": "bone"
+     },
+     {
+      "a": 0,
+      "b": 5,
+      "type": "bone"
+     },
+     {
+      "a": 3,
+      "b": 6,
+      "type": "bone"
+     },
+     {
+      "a": 3,
+      "b": 7,
+      "type": "bone"
+     },
+     {
+      "a": 4,
+      "b": 5,
+      "type": "muscle"
+     },
+     {
+      "a": 6,
+      "b": 7,
+      "type": "muscle"
+     },
+     {
+      "a": 1,
+      "b": 5,
+      "type": "muscle"
+     },
+     {
+      "a": 1,
+      "b": 6,
+      "type": "muscle"
+     },
+     {
+      "a": 0,
+      "b": 3,
+      "type": "muscle"
+     },
+     {
+      "a": 1,
+      "b": 4,
+      "type": "muscle"
+     },
+     {
+      "a": 2,
+      "b": 7,
+      "type": "muscle"
+     }
+    ]
+   },
+   "settings": {
+    "population": 48,
+    "evalSeconds": 12,
+    "hidden": 12,
+    "hidden2": 0,
+    "mutationRate": 0.08,
+    "mutationSize": 0.35,
+    "terrain": "flat",
+    "objective": "distance",
+    "gravity": 1,
+    "friction": 0.85
+   },
+   "genome": "+Lb/PvKYkb5j5IC+kRYJPkb0HL00Oy2/hGgXvmm8Hb/ooK8/NDsSPvfa6T7v+TC/PrbovrqHDjwSY+a/nbkUP+mUXb+pq4U+0v3WPm0Xyb9P/1o+NHDIP5FYJb5Ucaa+oO5bvpOfkz73P0Q+A+7sPkZI6D7gtgE/nypOvwX+wr0nuua9M6LXvp7okL5wbCK9B1GnP193Hb+wGdS9e4gqPwCGgj7FjLA9kD05PobrhL5IUBg8rct9P3WnGT9ijBK+1U6HPxlbKL4Jw6086x7TvfatXT0nqs68Paf6vXC91T0JRa285a8aPyyxM72mPnw/jSJ9P/1ziz8Fy4U9msDPvmXSFL9vdok+oVm4vsiDJr8YKlw+OoFfvvhGiT+Wu+o+7l4KPxPFkz5CGIE/0LeTvowCBz9Fi9m8ooCwPpK7IL4BCdC+uhiWO/rPsL8PoEQ/u6+oPv2J5D5+fda+2BfNP+DKyj4dy4+/XVJTPbG1qj6iI/I+L2kiPnjho79YRoC+nSzOPCn0tjx1lX0/CoZAPx9i7rooqZa+TxKSPlC5MD8DlXc9lTlTvhjQwb7q/dS9ZfnqvhU1371hVag+jZKGPG+ALr8jDAe/2LF4vxlqZ74RC4+/ZDf5PqChyr/yDWq+RnePv5WaNT5ljaC+qsrEPuJp5j68ZCC/q5STvRZ2FL56buc++cDrPsUkOL/RF1k/CFaJvgeGwz6XkIa8uCg4v7m2sr8fg+a/nBN5P8mK6j5DwIA/xPkWP7JBEL++G7u+DkLQvwOTKj8oFMM/6pTMvxg4EL/Tuly++XI6P8dBCr5Mqzu/zcGWP/Z+rD36g7q/TgNgP0csib6aBTo/wolMPpvxbr+t+Fk/tjAbvgQnDb9j31k/GfzWPgGqyD3rlRg+MNe9PoTzN771nCa70HWyvjm7ir4zUAm/Q8vgPmxo8j0mfjY+ozxvP/9MEz+VVpg+nWpLvpV+CL/KCke/tngsv1Ulmb56hVU8wmYyP+9rPz/TGqa/XVvuvtfDlb/um8s+JINVvIYemrpagms+jLIVP+/dMr/fG4g/F/z2vx711z1086Y+ibXpvbDXlj+6MiS/mSctP8V64D6Lc9w+E5cSv/5o5r4Cs5a/Cbg8v1+Sqb+DHNa+9bsWv0CywT4ex6c/awXqPn2Gbb9L3Qg9jDGdvXAm379vnZa+rD+BPnmRvj6n6vA+SEOJvp8Nmj7zNyS/xh+MPjLd/b2LrjU/r5JnPpA6Cb+eHNG+2jY2vpF36T6/J76+3yCmv/zq3r+rkYE/07j1vnM56D02AEK8DVFNvuNzMb+jYtI+zx46P4p3q77bE54+YB1uPpQmPr9Pq26+ndQ3vZuDM7+b1D+9B8+1vk0IJb9squa9ibZ/vDNQsT6Onj+/pNiMPs0Gs75xGdM/kJS9PwXNOD7pHAw/LKjKP0NK8L6KXgO+Mddcvis1tL/CXPU/BqC5v5wPJT+I54K/yfTmPOc95L6FbNc9Q0GCvrYgBj2YmQK9jPXkPqZOgD9OOiU/c3cCvnBfRD8s9AQ/SD6yv7jTgj+q9os/PQzAvpXZBT8/MGk/liHyv0lbF77VyRs/4VsbvaFXHL+1UiG+c9qbPg4RWL+wrZ89sQwhPg6pxr/BUlg+Pp6dv5/Rpz7m176+enA4vxH3DT9jFkq/YNu6vnxPOj9+P0w/kHE7vt5OFT+fGYc+nso/P8Hji749X5E+Or4gvl8kMb/1cPO/vSYlv+3MGb6hJi2/nuG5vzrpH706P8A+XDHpPc9rmz1gQoE/CzNKvmDaqj6Zrgq/FsdZvRsHvT7cX2+/RrLFPpLCqT+sqi+/g5jJPv32rD5cOdu/kwsDwHsGkz/LqzS/bQevv5IfM79RiY0+WLAFPp/dDj+aUkM/GmmKPp66mz4=",
+   "cross": 6.433,
+   "place": 1
+  },
+  {
+   "key": "ep007",
+   "ep": 7,
+   "tag": "#007",
+   "name": "CRAWLER",
+   "nameJa": "はいはい",
+   "hue": 210,
+   "color": "BLUE",
+   "gen": 212,
+   "user": "",
+   "sns": "",
+   "blueprint": {
+    "nodes": [
+     {
+      "x": 0,
+      "y": 150
+     },
+     {
+      "x": 0,
+      "y": 115
+     },
+     {
+      "x": 0,
+      "y": 80
+     },
+     {
+      "x": -10,
+      "y": 40
+     },
+     {
+      "x": 10,
+      "y": 40
+     },
+     {
+      "x": -15,
+      "y": 0
+     },
+     {
+      "x": 15,
+      "y": 0
+     },
+     {
+      "x": -25,
+      "y": 110
+     },
+     {
+      "x": 25,
+      "y": 110
+     }
+    ],
+    "edges": [
+     {
+      "a": 0,
+      "b": 1,
+      "type": "bone"
+     },
+     {
+      "a": 1,
+      "b": 2,
+      "type": "bone"
+     },
+     {
+      "a": 2,
+      "b": 3,
+      "type": "bone"
+     },
+     {
+      "a": 2,
+      "b": 4,
+      "type": "bone"
+     },
+     {
+      "a": 3,
+      "b": 5,
+      "type": "bone"
+     },
+     {
+      "a": 4,
+      "b": 6,
+      "type": "bone"
+     },
+     {
+      "a": 1,
+      "b": 7,
+      "type": "bone"
+     },
+     {
+      "a": 1,
+      "b": 8,
+      "type": "bone"
+     },
+     {
+      "a": 2,
+      "b": 5,
+      "type": "muscle"
+     },
+     {
+      "a": 2,
+      "b": 6,
+      "type": "muscle"
+     },
+     {
+      "a": 1,
+      "b": 5,
+      "type": "muscle"
+     },
+     {
+      "a": 1,
+      "b": 6,
+      "type": "muscle"
+     },
+     {
+      "a": 3,
+      "b": 4,
+      "type": "muscle"
+     },
+     {
+      "a": 5,
+      "b": 6,
+      "type": "muscle"
+     },
+     {
+      "a": 0,
+      "b": 2,
+      "type": "muscle"
+     },
+     {
+      "a": 7,
+      "b": 2,
+      "type": "muscle"
+     },
+     {
+      "a": 8,
+      "b": 2,
+      "type": "muscle"
+     }
+    ]
+   },
+   "settings": {
+    "population": 48,
+    "evalSeconds": 12,
+    "hidden": 12,
+    "hidden2": 0,
+    "mutationRate": 0.08,
+    "mutationSize": 0.35,
+    "terrain": "flat",
+    "objective": "distance",
+    "gravity": 1,
+    "friction": 0.85
+   },
+   "genome": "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",
+   "cross": 8.583,
+   "place": 3
+  }
+ ],
+ "result": {
+  "order": [
+   "ep005",
+   "ep001",
+   "ep007",
+   "ep004",
+   "ep002"
+  ],
+  "margin": 0.067,
+  "leadChanges": 13
+ }
+}
