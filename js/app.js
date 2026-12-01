@@ -21,7 +21,8 @@ import { ChallengeUI, loadIndex, isOpen, challengeCard, attemptsOf } from './cha
 import { RaceUI, loadRaceIndex, isOpen as raceIsOpen, raceCard } from './race.js';
 import { NameHome, validateName, findSavedName } from './name.js';
 import { normName } from './name-core.js';
-import { NAME_SETTINGS, MEASURE_CM, FIRST_GEN, metricText, liveMetric, headText, subText, shareCard, raceLanesToday, fmtM } from './creature.js';
+import { NAME_SETTINGS, MEASURE_CM, FIRST_GEN, metricText, liveMetric, headText, subText, shareCard } from './creature.js';
+import { VsUI, parseVsLink } from './vs.js';
 import { sizeError, RULES, fasterThan } from './challenge-core.js';
 import { initTrack, track } from './track.js';
 
@@ -33,6 +34,7 @@ function show(name) {
   if (screen === 'challenge' && name !== 'challenge') chUI.leave();
   if (screen === 'race' && name !== 'race') raceUI.leave();
   if (screen === 'lab' && name !== 'lab') cpClearURL();
+  if (screen === 'vs' && name !== 'vs') vsUI.leave();
   screen = name;
   $$('.screen').forEach(s => s.classList.toggle('active', s.id === `screen-${name}`));
   document.body.dataset.screen = name;
@@ -382,7 +384,7 @@ const cladeChart = new CladeChart($('#clades'), {
 /** 生き物のページを開く。o: { birth: 'name'|'design' (生まれるところから見せる), paused: 止まったまま開く (マイ生物から), mode: 動き出す速さ } */
 function startLab(run, resumed = false, o = {}) {
   if (lab.worker) lab.worker.terminate();
-  lab.worker = null; lab.replaying = null; lab.raceRes = null;
+  lab.worker = null; lab.replaying = null;
   run.layout = brainLayout(run.blueprint, run.settings);
   lab.run = run; lab.shown = null; lab.pinned = null; lab.view = 'best'; lab.waiting = false;
   lab.lastSaveGen = run.history.length ? run.history[run.history.length - 1].gen : 0;
@@ -394,7 +396,6 @@ function startLab(run, resumed = false, o = {}) {
   timeline.selected = null;
   onNeuronSelect(null);
   $$('#view-mode button').forEach(b => b.classList.toggle('active', b.dataset.view === 'best'));
-  $('#cp-banner').classList.add('hidden');
   renderEnvPane();
   Object.keys(lab.dirty).forEach(k => { lab.dirty[k] = true; });
 
@@ -738,7 +739,6 @@ function playParade() {
 function onReplayFinish() {
   const run = lab.run, H = run.history;
   if (lab.birth) { if (lab.birth.cur) cpBirthPlay(); else cpBornPose(); return; }
-  if (lab.view === 'race') { cpShowRaceResult(); return; }
   if (lab.view === 'best') { cpPlayBest(); return; }
   if (lab.view === 'live') {
     const latest = H[H.length - 1];
@@ -914,16 +914,14 @@ function cpRenderResult() {
   box.classList.remove('hidden');
   lab.cpHead = el('b', { class: 'nm-head' }, headText(run, b));
   lab.cpSub = el('small', {}, subText(run, b, tries));
-  lab.cpRaceBox = el('div', { class: 'cp-race hidden' });
   box.append(lab.cpHead, lab.cpSub,
     el('div', { class: 'cp-actions' },
       el('button', { class: `btn ${running ? 'ghost' : 'primary'} cp-grow`, onclick: cpToggleGrow }, running ? tr('⏸ 止める', '⏸ Pause') : tr('▶ 育てる', '▶ Evolve more')),
-      el('button', { class: 'btn gold', disabled: !b, onclick: cpRaceMenu }, tr('🏁 勝負', '🏁 Race')),
+      el('button', { class: 'btn gold', disabled: !b, onclick: cpRace }, tr('🏁 勝負', '🏁 Race')),
       el('button', { class: 'btn ghost', disabled: !b, onclick: cpShare }, tr('📤 シェア', '📤 Share')),
       el('button', { class: 'btn ghost', onclick: cpEdit }, tr('✏ 改造', '✏ Edit body'))),
-    lab.cpRaceBox,
     el('p', { class: 'dim nm-note' }, !saved ? ''
-      : run.fromName ? tr('📥 マイ生物に入っています。友だちの名前でも試せます (ホームの名前の欄から)', "📥 Saved in My creatures. Try a friend's name too — on the home screen.")
+      : run.fromName ? tr('📥 マイ生物に入っています。🏁 勝負 で、友だちの名前とも走れます', "📥 Saved in My creatures. Tap 🏁 Race to take on a friend's name.")
         : tr('📥 マイ生物に入っています', '📥 Saved in My creatures')));
 }
 /** 劇場: いちばんの走り (ふだんの見せ方)。進化中にいちばんが変わると、いまの走りが終わったところで新しい走りに */
@@ -991,67 +989,18 @@ function cpBirthDone() {
 function cpToggleGrow() {
   if (!lab.run) return;
   if (lab.mode === 'pause') {
-    $('#cp-banner').classList.add('hidden');
-    if (lab.view === 'race') setView('best');
     setMode(cp.details ? (lab.lastRunMode || 'fast') : 'fast');
   } else pauseLab().then(() => { saveCurrent(true); cpRenderResult(); }); // 計算中だった世代まで受け取ってから保存
 }
-/** 🏁 勝負: だれと? (今日の動画の生き物 / Race Day の顔ぶれ はこの画面で、マイ生物とは「かけっこ」で) */
-async function cpRaceMenu() {
-  const box = lab.cpRaceBox;
-  if (!box) return;
-  if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
-  box.innerHTML = '';
-  box.classList.remove('hidden');
-  box.append(el('span', { class: 'dim' }, tr('だれと勝負？', 'Race against:')));
-  const t = nameHome.today || await nameHome.loadToday().catch(() => null);
-  if (t) {
-    const nm = t.kind === 'challenge' && t.meta.name ? ` ${t.meta.name}` : '';
-    box.append(el('button', { class: 'btn gold small', onclick: () => cpRaceToday(t) }, t.kind === 'race' ? tr(`🏁 Race Day #${+t.race.id} の顔ぶれ`, `🏁 The Race Day #${+t.race.id} lineup`) : tr(`🏁 動画の #${t.meta.id}${nm}`, `🏁 #${t.meta.id}${nm} from the video`)));
-  }
-  box.append(el('button', { class: 'btn ghost small', onclick: cpArena }, tr('🏃 マイ生物と並べる (かけっこ)', '🏃 Line up with my creatures')));
-}
-/** 今日の動画の生き物 (Race Day の日は顔ぶれ) と、この画面の劇場で並べて走る (平地・12秒・その回のゴールまで) */
-async function cpRaceToday(t) {
-  const run = lab.run, b = cpBest();
-  if (!run || !b || !t) return;
-  if (lab.mode !== 'pause') { setMode('pause'); saveCurrent(true); }
-  let res;
-  try { res = await raceLanesToday(t, { bp: run.blueprint, settings: run.settings, g: b.g, name: run.name, label: `${run.name} · ${genLabel(b.gen)}` }); }
-  catch { toast(tr('読み込めませんでした', "Couldn't load it")); return; }
-  if (lab.run !== run) return;
-  lab.raceRes = res; lab.raceToday = t; lab.view = 'race';
-  theater.knock.forEach(k => k.fill(0)); updateKnockUI(); // 勝負は脳をまるごと使う
-  $('#cp-banner').classList.add('hidden');
-  if (lab.cpRaceBox) lab.cpRaceBox.classList.add('hidden');
-  theater.play({ kind: 'lanes', lanes: res.lanes, map: true, main: 0 });
-  track('r');
-  $('#screen-lab .theater-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-function cpShowRaceResult() {
-  const r = lab.raceRes, box = $('#cp-banner'), run = lab.run;
-  if (!r || !run) return;
-  const n = r.all.length, p = r.all.indexOf(r.you) + 1, w = r.all[0];
-  let head, sub;
-  if (r.you.cross == null) { head = tr(`ゴールできず (12秒で ${fmtM(r.you.dist)} / ${r.D / 100} m)`, `Didn't finish: ${fmtM(r.you.dist)} of ${r.D / 100} m in 12 s`); sub = tr('「▶ 育てる」で強くしてから、もう一度', 'Evolve it more, then race again'); }
-  else if (p === 1) { head = tr(`🏁 ${run.name} の勝ち！ ${r.you.cross.toFixed(2)} 秒`, `🏁 ${run.name} wins! ${r.you.cross.toFixed(2)} s`); sub = n > 1 && r.all[1].cross != null ? tr(`2位と ${(r.all[1].cross - r.you.cross).toFixed(2)} 秒差`, `${(r.all[1].cross - r.you.cross).toFixed(2)} s ahead`) : ''; }
-  else { head = tr(`${n}体中 ${p}位 · ${r.you.cross.toFixed(2)} 秒`, `${run.name} finished ${p} of ${n} · ${r.you.cross.toFixed(2)} s`); sub = tr(`1位 ${w.label} ${w.cross != null ? `${w.cross.toFixed(2)} 秒` : ''}`, `Winner ${w.label} ${w.cross != null ? `${w.cross.toFixed(2)} s` : ''}`); }
-  box.innerHTML = '';
-  box.append(el('b', {}, head), el('small', {}, sub), el('div', { class: 'ch-banner-btns' },
-    el('button', { class: 'btn ghost small', onclick: () => cpRaceToday(lab.raceToday) }, tr('↺ もう一度', '↺ Again')),
-    el('button', { class: 'btn ghost small', onclick: () => { box.classList.add('hidden'); setView('best'); } }, tr('✕ とじる', '✕ Close'))));
-  box.classList.remove('hidden');
-}
-/** マイ生物と並べる: この生き物 (いちばんの世代) を入れて「かけっこ」へ */
-async function cpArena() {
+/** 🏁 勝負: この生き物を「あなた」にして勝負の画面へ (友だちの名前・動画の生き物・Race Day・マイ生物・かけっこ) */
+async function cpRace() {
   const run = lab.run;
-  if (!run) return;
+  if (!run || !cpBest()) return;
   await pauseLab();
   saveCurrent(true);
-  const c = arena.candidates().find(x => x.id === run.id);
-  if (c) { const si = Math.max(0, c.snaps.findIndex(x => /🏆/.test(x.tag))); arena.setup({ racer: arena.fighter(c, si) }); }
-  closeLabWorker();
-  show('arena');
+  if (lab.run !== run) return;
+  openVs({ me: { run }, from: 'lab' }); // 止めて保存。脳の計算 (worker) は止めたまま残すので、戻ればすぐ続きから
+
 }
 /** 📤 シェア: 画像 (名前・生き物・数字・softevo.app) と文。名前の生き物は ?name= のリンク (開いた人に同じ生き物が生まれる) */
 async function cpShare() {
@@ -1095,7 +1044,7 @@ function cpSetDetails(on, persist = true) {
   else if (lab.run && !lab.birth) {
     brainView.select(null);
     if (lab.mode === 'watch') setMode('fast');
-    if (lab.view !== 'best' && lab.view !== 'race') setView('best');
+    if (lab.view !== 'best') setView('best');
   }
 }
 
@@ -1299,6 +1248,7 @@ function frame(t) {
   if (screen === 'arena') guarded('arena', () => arena.frame(dt, t));
   if (screen === 'challenge') guarded('challenge', () => chUI.frame(dt));
   if (screen === 'race') guarded('race', () => raceUI.frame(dt));
+  if (screen === 'vs') guarded('vs', () => vsUI.frame(dt));
   if (screen === 'lab' && lab.run) guarded('lab', () => labFrame(dt, t));
 }
 function labFrame(dt, t) {
@@ -1444,6 +1394,25 @@ function openRace(q, opts = {}) { closeLabWorker(); raceUI.open(q, opts); show('
 // ════════════════════════════════════════════════════════════
 //  🧬 名前の生き物 (?name=… / softevo.app の入口)
 // ════════════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════
+//  🏁 勝負 (どの勝負もここから)
+// ════════════════════════════════════════════════════════════
+const vsUI = new VsUI({
+  back: from => {
+    if (from === 'lab' && lab.run) { show('lab'); cpSetURL(); cpPlayBest(); cpRenderResult(); return; }
+    show('home');
+  },
+  openName: name => openName({ name }),
+  openChallenge: id => openChallenge(id),
+  openRace: id => openRace(id),
+  arena: runId => {
+    const c = runId && arena.candidates().find(x => x.id === runId);
+    if (c) { const si = Math.max(0, c.snaps.findIndex(x => /🏆/.test(x.tag))); arena.setup({ racer: arena.fighter(c, si) }); }
+    show('arena');
+  },
+});
+function openVs(o = {}) { show('vs'); vsUI.open(o); }
+
 const nameHome = new NameHome({
   openName: o => openName(o),
   openChallenge: id => openChallenge(id),
@@ -1506,6 +1475,7 @@ function init() {
   initLabUI();
   cpSetDetails(cp.details, false);
   $('#btn-arena').addEventListener('click', () => show('arena'));
+  $('#btn-vs').addEventListener('click', () => { closeLabWorker(); openVs({ from: 'home' }); });
   $('#btn-online').addEventListener('click', () => show('online'));
   $('#home-dice').addEventListener('click', () => { const i = $('#home-name-input'); i.value = store.randomName(); $('#home-name-err').textContent = ''; });
   $('#home-design').addEventListener('click', homeDesign);
@@ -1517,8 +1487,10 @@ function init() {
   // ?go=today: 動画に出す短い URL (softevo.app・ig./yt./… のサブドメイン) の転送先 → ホーム。
   //   いちばん上に今日の動画への帯 (Race Day の日はそのレース、ほかの日は最新の回)、その下が「名前を打つ」入口
   // ?name=JAKE: その名前の生き物がすぐ生まれる (シェアのリンク。マイ生物にあればその続き)
-  const P = new URLSearchParams(location.search), q = P.get('challenge'), rq = P.get('race'), go = P.get('go'), nm = P.get('name');
-  if (rq != null) openRace(rq || 'latest');
+  const P = new URLSearchParams(location.search), q = P.get('challenge'), rq = P.get('race'), go = P.get('go'), nm = P.get('name'), vs = P.get('vs');
+  const vsl = vs != null ? parseVsLink(vs, P.get('gen')) : null;
+  if (vsl) openVs({ from: 'link', vs: vsl.vs, gen: vsl.gen }); // 勝負のリンク (?vs=OLIVER,EMMA&gen=20): 同じ勝負をそのまま
+  else if (rq != null) openRace(rq || 'latest');
   else if (q != null) openChallenge(q || 'latest');
   else if (nm != null) openName({ name: nm });
   else {
@@ -1530,4 +1502,4 @@ function init() {
 }
 init();
 // デバッグ用
-window.__builder = builder; window.__bv = brainView; window.__lab = lab; window.__arena = arena; window.__cp = cp;
+window.__builder = builder; window.__bv = brainView; window.__lab = lab; window.__arena = arena; window.__cp = cp; window.__vs = vsUI;

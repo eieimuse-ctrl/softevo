@@ -652,3 +652,60 @@ body.lab-details #screen-lab .lab-grid { max-width: 1400px; }
   #screen-lab .theater-panel { height: 44vh; min-height: 240px; }
 }
 
+/* ═══ 🏁 勝負の画面 ═══ */
+.play-wide { width: 100%; margin-bottom: 10px; }
+.play-wide b { font-size: 18px; }
+.vs-top .vs-title { font-size: 20px; color: var(--gold); }
+.vs-body { width: 100%; max-width: 760px; margin: 0 auto; padding: 10px 12px max(48px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
+.vs-me-card { display: flex; align-items: center; gap: 10px; padding: 10px; background: var(--panel); border: 2px solid var(--line); outline: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); }
+.vs-me-empty { border-color: var(--gold); }
+.vs-thumb { width: 84px; height: 64px; flex: none; background: var(--screen); border: 2px solid var(--line); }
+.vs-me-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.vs-me-info b { font-size: 22px; color: var(--gold); overflow-wrap: anywhere; }
+.vs-me-info small { font-size: 12px; color: var(--n7); line-height: 1.5; }
+.vs-picker { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding: 10px; background: var(--ink); border: 2px solid var(--line); }
+.vs-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.vs-chips .chip-btn { white-space: normal; text-align: left; }
+.vs-name { display: flex; flex-direction: column; gap: 4px; }
+.vs-form .nm-input { font-size: 18px; padding: 8px 10px; }
+.vs-form .dice-btn { padding: 0 10px; font-size: 20px; line-height: 1; }
+.vs-form .btn.primary { white-space: nowrap; }
+.vs-head { margin: 0; font-size: 14px; color: var(--n7); line-height: 1.5; }
+.vs-stage-wrap { display: flex; flex-direction: column; gap: 8px; scroll-margin-top: 60px; }
+.vs-stage { height: min(52vh, 480px); min-height: 280px; }
+.vs-wait { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(92%, 460px); padding: 12px 14px; background: var(--ink); border: 2px solid var(--line); box-shadow: 4px 4px 0 var(--n1); color: var(--accent); font-size: 13px; z-index: 3; display: flex; flex-direction: column; gap: 8px; }
+.vs-wait > b { color: var(--white); font-weight: normal; font-size: 14px; line-height: 1.5; }
+.vs-wrow { display: grid; grid-template-columns: 56px minmax(0, 7em) minmax(40px, 1fr) auto; align-items: center; gap: 8px; }
+.th-stage .vs-wait canvas.vs-wthumb { position: static; inset: auto; width: 56px; height: 40px; background: var(--screen); border: 2px solid var(--line); }
+.vs-wname { color: var(--gold); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-wbar { position: relative; height: 10px; background: var(--panel); border: 2px solid var(--line); overflow: hidden; }
+.vs-wbar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent); transition: width .12s linear; }
+.vs-wrow small { font-size: 11px; color: var(--n7); white-space: nowrap; }
+.vs-result .vs-same { color: var(--accent); }
+.vs-rank { margin: 4px 0 0; padding-left: 1.6em; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.vs-rank li { color: var(--n7); }
+.vs-rank li span:first-child { color: var(--text); margin-right: .6em; }
+.vs-rank li.you span:first-child { color: #ff7fd8; }
+.vs-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.vs-actions .btn { white-space: normal; }
+.vs-actions .btn.primary { grid-column: 1 / -1; padding: 11px 14px; font-size: 16px; }
+.vs-actions.solo .btn.ghost { grid-column: 1 / -1; }
+.vs-actions.stack .btn { grid-column: 1 / -1; }
+.vs-actions.stack .btn.gold { order: -1; }
+.vs-actions.stack .btn.primary { order: -2; }
+.vs-me-meta span { white-space: nowrap; }
+.vs-me-meta span:not(:last-child)::after { content: ' ·'; }
+.vs-linkmode #vs-stage-wrap { order: -1; }
+.chip-btn.vs-more { background: transparent; border-style: dashed; border-color: var(--line); box-shadow: none; color: var(--n7); }
+.vs-pick { display: flex; flex-direction: column; gap: 10px; }
+.vs-h { margin: 6px 0 0; font-size: 18px; color: var(--white); }
+.vs-sec { display: flex; flex-direction: column; gap: 6px; padding: 10px; background: var(--panel); border: 2px solid var(--line); }
+.vs-sec h4 { margin: 0; font-size: 16px; color: var(--gold); font-weight: normal; }
+.vs-sec > small { font-size: 12px; line-height: 1.5; }
+.vs-arena { align-self: stretch; white-space: normal; }
+@media (max-width: 420px) {
+  .vs-form { flex-wrap: wrap; }
+  .vs-form .nm-input { flex: 1 1 calc(100% - 60px); }
+  .vs-form .btn.primary { flex: 1 1 100%; }
+}
+
