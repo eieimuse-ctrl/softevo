@@ -361,8 +361,9 @@ select, .ent-gen { background: var(--ink); color: var(--text); border: 2px solid
   #evo-mode { order: 5; }
   .tabs button span { display: none; }
   .tabs button { font-size: 18px; }
-  #creature-name { width: calc(100% - 56px); flex: 1; }
+  #creature-name { flex: 1 1 0; width: auto; min-width: 0; }
   .tool-group { flex: 1; justify-content: space-between; }
+  .build-top .tool-group { flex: 1 1 100%; }
   .tool-group .tool { flex: 1; justify-content: center; padding: 0 4px; font-size: 12px; }
   #btn-evolve { flex: 1; }
   .th-caption span#th-title { font-size: 14px; }
@@ -552,4 +553,53 @@ body.ch-run .lab-grid { height: calc(100dvh - var(--top-h) - 24px - 48px - env(s
   .ch-row-main { flex-direction: column; align-items: flex-start; gap: 0; }
   .ch-row-main small { max-width: 100%; font-size: 11px; }
   .ch-row-who { flex-direction: column; gap: 0; }
+}
+
+/* ─── ホーム: 今日の動画 → 名前 (入口はここだけ) → マイ生物 → 遊ぶ ─── */
+.home-bar { display: flex; align-items: center; gap: 10px; max-width: 720px; width: 100%; margin: 0 auto; padding: 8px 12px 0; padding-top: max(8px, env(safe-area-inset-top)); }
+.logo.small { font-size: 30px; text-shadow: 2px 2px 0 var(--t1), 4px 4px 0 var(--ink); }
+.logo.small span { text-shadow: 2px 2px 0 var(--t0), 4px 4px 0 var(--ink); }
+.logo-sub.small { margin: 0; font-size: 12px; letter-spacing: .15em; }
+.home-icons { margin-left: auto; display: flex; gap: 2px; }
+.home-today { max-width: 720px; width: 100%; margin: 8px auto 0; padding: 0 12px; }
+.home-today:empty { display: none; }
+.home-hero { max-width: 720px; width: 100%; margin: 0 auto; padding: 14px 12px 4px; display: flex; flex-direction: column; gap: 10px; }
+.home-q { margin: 0; font-size: 30px; line-height: 1.25; color: var(--white); text-shadow: 3px 3px 0 var(--ink); }
+.home-form .dice-btn { padding: 0 12px; font-size: 22px; line-height: 1; }
+.home-design { align-self: flex-start; font-size: 14px; padding: 6px 12px; }
+#screen-home .home-list { max-width: 720px; padding: 0 12px 6px; }
+#screen-home .home-list:last-child { padding-bottom: max(60px, env(safe-area-inset-bottom)); }
+.home-list-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.home-list-head h2 { margin: 18px 0 12px; }
+#screen-home .empty { padding: 18px; font-size: 14px; }
+.play-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.play-tile { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; text-align: left; padding: 12px; background: var(--panel); border: 2px solid var(--line); outline: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); color: var(--text); border-radius: 0; }
+.play-tile b { font-size: 16px; color: var(--gold); font-weight: normal; }
+.play-tile small { color: var(--n6); font-size: 12px; line-height: 1.5; }
+.play-tile:hover { background: var(--panel2); }
+.play-tile:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
+.run-mark { margin-left: 6px; font-size: 15px; }
+.run-card.is-name h3 { color: var(--gold); }
+.run-from { color: var(--accent) !important; }
+#build-dice { font-size: 20px; }
+#creature-name.need { border-color: #ff6b81; box-shadow: 0 0 0 2px #ff6b81; }
+@media (max-width: 420px) {
+  /* 名前がいちばん大事なので、細い画面では名前の欄を広く (生まれさせるは下の段にいっぱいに) */
+  .home-form { flex-wrap: wrap; }
+  .home-form .nm-input { flex: 1 1 calc(100% - 64px); }
+  .home-form #home-grow { flex: 1 1 100%; }
+}
+@media (max-width: 600px) {
+  /* マイ生物は名前を打つたびに増えるので、スマホでは横長の小さいカードに (遊ぶが遠くならないように) */
+  #run-list { gap: 10px; }
+  #run-list .run-card { display: grid; grid-template-columns: 92px minmax(0, 1fr); box-shadow: 4px 4px 0 var(--ink); }
+  #run-list .run-card .thumb { grid-row: 1 / 3; width: 92px; height: 100%; min-height: 104px; border-bottom: 0; border-right: 2px solid var(--line); }
+  #run-list .run-info { padding: 8px 10px 0; min-width: 0; }
+  #run-list .run-info h3 { font-size: 17px; overflow-wrap: anywhere; }
+  #run-list .run-info p { font-size: 12px; margin: 1px 0; }
+  #run-list .run-info .run-best { font-size: 14px; }
+  #run-list .run-info .run-date { display: none; }
+  #run-list .run-actions { padding: 6px 10px 10px; gap: 5px; }
+  #run-list .run-actions .btn { padding: 4px 7px; font-size: 12px; }
+  #run-list .run-actions .btn.icon { padding: 4px 6px; min-width: 0; }
 }
