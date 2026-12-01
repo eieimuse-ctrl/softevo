@@ -35,13 +35,13 @@
 </head>
 <body>
 <h1>📊 Softevo 到達数（リンク別）</h1>
-<p class="dim">動画やプロフィールのリンクに付けた「印」（src）ごとに、ゲームに来た人・進化を始めた人・ランキングに送った人・Race Day で勝負した人・次回エントリーした人を数えています。匿名で、同じ端末は1日1回だけ数えます。だれでも書ける場所なので、数は目安です。日付は日本時間。</p>
+<p class="dim">動画やプロフィールのリンクに付けた「印」（src）ごとに、ゲームに来た人・名前の生き物をつくった人・シェアした人・進化を始めた人（設計から）・ランキングに送った人・Race Day などで勝負した人・次回エントリーした人を数えています。匿名で、同じ端末は1日1回だけ数えます。だれでも書ける場所なので、数は目安です。日付は日本時間。</p>
 <div class="seg" id="range">
   <button data-d="7" class="on">7日</button><button data-d="14">14日</button><button data-d="30">30日</button>
 </div>
 <div id="summary"></div>
 <h2>日ごと</h2>
-<p class="dim">「来た / 進化 / 送信 / 勝負 / エントリー」の順（勝負・エントリーは Race Day）。0 は薄く表示。</p>
+<p class="dim">「来た / 名前 / シェア ・ 進化 / 送信 / 勝負 / エントリー」の順。0 は薄く表示。</p>
 <div class="wrap"><table id="daily"></table></div>
 
 <h2>リンクの一覧（コピー用）</h2>
@@ -63,6 +63,7 @@ const SRC = {
   'ig-dm': 'Instagram DM の返信（dm.softevo.app）',
   'tt-bio': 'TikTok プロフィール（tt.softevo.app。1,000フォロワー後）',
   'app': 'softevo.app（動画の締めに出す URL）',
+  'share': '名前の生き物のシェア（友だちが開いたリンク）',
   'direct': '印なし（ブックマーク・直接入力・共有されたリンクなど）',
 };
 const $ = s => document.querySelector(s);
@@ -80,17 +81,18 @@ function render() {
   for (let i = 0; i < days; i++) list.push(jst(Date.now() - i * 86400e3));
   const tot = {};
   for (const d of list) for (const [src, c] of Object.entries(data[d] || {})) {
-    const t = (tot[src] ||= { v: 0, e: 0, s: 0, r: 0, n: 0 });
-    t.v += c.v; t.e += c.e; t.s += c.s; t.r += c.r || 0; t.n += c.n || 0;
+    const t = (tot[src] ||= { v: 0, m: 0, h: 0, e: 0, s: 0, r: 0, n: 0 });
+    for (const k of Object.keys(t)) t[k] += c[k] || 0;
   }
   const srcs = Object.keys(tot).sort((a, b) => tot[b].v - tot[a].v || a.localeCompare(b));
-  const all = srcs.reduce((a, s) => ({ v: a.v + tot[s].v, e: a.e + tot[s].e, s: a.s + tot[s].s, r: a.r + tot[s].r, n: a.n + tot[s].n }), { v: 0, e: 0, s: 0, r: 0, n: 0 });
+  const all = srcs.reduce((a, s) => { for (const k of Object.keys(a)) a[k] += tot[s][k]; return a; }, { v: 0, m: 0, h: 0, e: 0, s: 0, r: 0, n: 0 });
+  const line = t => `来た ${t.v}　名前 ${t.m}　シェア ${t.h}　進化 ${t.e}　送信 ${t.s}　勝負 ${t.r}　エントリー ${t.n}`;
   $('#summary').innerHTML = `<div class="card"><b>直近${days}日の合計</b>（${list.at(-1)} 〜 ${list[0]}）<br>
-    <span class="big">来た ${all.v}</span>　進化 ${all.e}　送信 ${all.s}　勝負 ${all.r}　エントリー ${all.n}</div>` +
+    <span class="big">来た ${all.v}</span>　名前 ${all.m}　シェア ${all.h}　進化 ${all.e}　送信 ${all.s}　勝負 ${all.r}　エントリー ${all.n}</div>` +
     (srcs.length ? srcs.map(s => `<div class="card"><b>${esc(s)}</b> <span class="dim">${esc(SRC[s] || '')}</span><br>
-      来た ${tot[s].v}　進化 ${tot[s].e}　送信 ${tot[s].s}　勝負 ${tot[s].r}　エントリー ${tot[s].n}${tot[s].v ? `　<span class="dim">（進化した割合 ${Math.round(tot[s].e / tot[s].v * 100)}%）</span>` : ''}</div>`).join('')
+      ${line(tot[s])}${tot[s].v ? `　<span class="dim">（名前を打った割合 ${Math.round(tot[s].m / tot[s].v * 100)}%）</span>` : ''}</div>`).join('')
       : '<p class="dim">この期間はまだ記録がありません。</p>');
-  const cell = c => (c ? `${c.v} / ${c.e} / ${c.s} / ${c.r || 0} / ${c.n || 0}` : '<span class="zero">0 / 0 / 0 / 0 / 0</span>');
+  const cell = c => (c ? `${c.v} / ${c.m || 0} / ${c.h || 0} ・ ${c.e} / ${c.s} / ${c.r || 0} / ${c.n || 0}` : '<span class="zero">0 / 0 / 0 ・ 0 / 0 / 0 / 0</span>');
   $('#daily').innerHTML = `<tr><th>日付</th>${srcs.map(s => `<th>${esc(s)}</th>`).join('')}</tr>` +
     list.map(d => `<tr><td>${d.slice(5).replace('-', '/')}</td>${srcs.map(s => `<td>${cell((data[d] || {})[s])}</td>`).join('')}</tr>`).join('');
 }

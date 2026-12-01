@@ -39,6 +39,10 @@
   <header class="hero">
     <h1 class="logo" aria-label="SoftEvo">Soft<span>Evo</span></h1>
     <p class="logo-sub" data-en="― Evolution Lab ―">― 進化観察ラボ ―</p>
+    <form id="home-name" class="home-name" autocomplete="off">
+      <label for="home-name-input" data-en="🧬 What does your name become?">🧬 あなたの名前は何になる？</label>
+      <div class="nm-form"><input id="home-name-input" class="on-input nm-input" type="text" maxlength="20" autocapitalize="words" autocorrect="off" spellcheck="false" placeholder="名前" data-en-ph="your name"><button class="btn primary" type="submit" data-en="▶ Grow it">▶ 生まれさせる</button></div>
+    </form>
     <div class="home-demo"><canvas id="home-demo" aria-hidden="true"></canvas></div>
     <p class="tagline" data-en-html="Design a creature, then watch it <b>grow a brain</b> and learn to walk.<span class=&quot;cursor&quot;>▮</span>">あなたが設計した生き物が、<b>脳を育てて</b>歩き出すまでを観察する。<span class="cursor">▮</span></p>
     <div class="hero-actions">
@@ -279,6 +283,39 @@
       <p id="ch-rule" class="ch-rule"></p>
       <div id="ch-board" class="ch-board"></div>
       <div id="ch-note" class="panel-note"></div>
+    </section>
+  </main>
+</div>
+<!-- ═══════════════ 🧬 名前の生き物 (softevo.app の入口) ═══════════════ -->
+<div id="screen-name" class="screen">
+  <header class="lab-top nm-top">
+    <button id="nm-home" class="icon-btn" title="ホームへ" data-en-title="Home">←</button>
+    <div class="lab-title"><span class="nm-brand">Soft<span>Evo</span></span></div>
+  </header>
+  <main class="nm-body">
+    <div id="nm-today"></div>
+    <section id="nm-ask" class="nm-ask">
+      <h2 data-en="What does your name become?">あなたの名前は何になる？</h2>
+      <p class="nm-lead" data-en="Type a name. A body grows from it — then evolution teaches it to walk, right here, in about 20 seconds.">名前を打つと、その名前から体が生まれ、その場で進化して歩き出します（20秒ほど）。</p>
+      <form id="nm-form" class="nm-form" autocomplete="off">
+        <input id="nm-input" class="on-input nm-input" type="text" maxlength="20" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="名前" data-en-ph="your name">
+        <button class="btn primary big" type="submit" data-en="▶ Grow it">▶ 生まれさせる</button>
+      </form>
+      <p id="nm-err" class="nm-err"></p>
+      <div id="nm-examples" class="nm-examples"></div>
+      <button id="nm-demo-btn" class="nm-demo" type="button" aria-label="Example"><canvas id="nm-demo"></canvas><small id="nm-demo-cap"></small></button>
+      <p class="nm-fine" data-en="Same name, same creature — on any phone. The name stays on your device.">同じ名前なら、どの端末でも同じ生き物になります。名前はこの端末の中だけで使います。</p>
+    </section>
+    <section id="nm-grow" class="nm-grow hidden">
+      <div class="nm-namebar"><b id="nm-name"></b><button id="nm-again" class="btn ghost small" data-en="↻ Another name">↻ 別の名前</button></div>
+      <p id="nm-sub" class="nm-sub"></p>
+      <section class="panel nm-stage" id="nm-stage">
+        <div class="th-stage"><canvas id="nm-canvas"></canvas><div id="nm-banner" class="ch-banner hidden"></div></div>
+      </section>
+      <div class="nm-stats"><b id="nm-gen"></b><span id="nm-best"></span></div>
+      <div class="nm-progress"><i id="nm-bar"></i></div>
+      <p id="nm-state" class="nm-state"></p>
+      <div id="nm-result" class="nm-result hidden"></div>
     </section>
   </main>
 </div>
