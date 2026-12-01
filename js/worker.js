@@ -14,6 +14,7 @@ let flagCm = null; // 挑戦モード: 毎世代のチャンピオンを旗ま�
 let mode = 'pause';
 let allowance = 0;
 let timer = null;
+let until = null; // この世代まで進めたら自分で止まる (生き物が生まれたときの第20世代の結果。先に進みすぎないように)
 
 function tick() {
   timer = null;
@@ -30,6 +31,7 @@ function tick() {
     if (s.champ.parentGenome) transfer.push(s.champ.parentGenome.buffer);
     for (const t of s.top) transfer.push(t.genome.buffer);
     postMessage({ type: 'gen', s }, transfer);
+    if (until != null && s.gen >= until) { until = null; mode = 'pause'; postMessage({ type: 'mode', mode }); break; }
   } while (mode === 'fast' && performance.now() - t0 < 30);
   schedule();
 }
@@ -63,6 +65,9 @@ onmessage = (ev) => {
       schedule();
       // 受け取ったと返す。これより前に計算していた世代の結果は、もう送り終わっている
       postMessage({ type: 'mode', mode });
+      break;
+    case 'until':
+      until = m.gen == null ? null : m.gen;
       break;
     case 'grant':
       allowance = Math.min(2, allowance + 1);

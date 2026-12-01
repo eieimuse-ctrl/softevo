@@ -1,10 +1,11 @@
 /* =====================================================================
    SoftEvo — app.js
-   画面の流れ:  ホーム (名前を打つ) → 名前の生き物 (生まれて進化)   /   ホーム → 設計 → 進化ラボ
+   画面の流れ:  ホーム (名前を打つ) → 生き物のページ (生まれて進化)   /   ホーム → 設計 → 生き物のページ
    どの生き物も名前を持ち、マイ生物 (localStorage の run) に入る。名前の生き物は run.fromName + 決まった進化の種
+   生き物のページ = 進化ラボ。ふだんは「名前・走り・数字・育てる/勝負/シェア/改造」だけ、脳やグラフは「くわしく見る」
    進化ラボ = 劇場 (再生) + 脳 + 推移/歩容/系統/物語/環境
    ===================================================================== */
-import { DEFAULT_SETTINGS, PRESETS, TERRAINS, OBJECTIVES, FPS, Creature, brainLayout, validateBlueprint, blueprintStats, formatFitness, rhythmHz, gaitDistance, cloneBlueprint } from './sim.js';
+import { DEFAULT_SETTINGS, PRESETS, TERRAINS, OBJECTIVES, FPS, Creature, brainLayout, validateBlueprint, blueprintStats, formatFitness, rhythmHz, gaitDistance, cloneBlueprint, genomeLength } from './sim.js';
 import { Builder } from './builder.js';
 import { Theater } from './theater.js';
 import { Arena } from './arena.js';
@@ -18,8 +19,9 @@ import { $, $$, el, toast, confirmDialog, infoDialog, askText, fitCanvas, clamp,
 import { tr, isEn, LANG, setLang, applyStaticText, genLabel } from './i18n.js';
 import { ChallengeUI, loadIndex, isOpen, challengeCard, attemptsOf } from './challenge.js';
 import { RaceUI, loadRaceIndex, isOpen as raceIsOpen, raceCard } from './race.js';
-import { NameUI } from './name.js';
+import { NameHome, validateName, findSavedName } from './name.js';
 import { normName } from './name-core.js';
+import { NAME_SETTINGS, MEASURE_CM, FIRST_GEN, metricText, liveMetric, headText, subText, shareCard, raceLanesToday, fmtM } from './creature.js';
 import { sizeError, RULES, fasterThan } from './challenge-core.js';
 import { initTrack, track } from './track.js';
 
@@ -30,7 +32,7 @@ let screen = 'home';
 function show(name) {
   if (screen === 'challenge' && name !== 'challenge') chUI.leave();
   if (screen === 'race' && name !== 'race') raceUI.leave();
-  if (screen === 'name' && name !== 'name') nameUI.leave();
+  if (screen === 'lab' && name !== 'lab') cpClearURL();
   screen = name;
   $$('.screen').forEach(s => s.classList.toggle('active', s.id === `screen-${name}`));
   document.body.dataset.screen = name;
@@ -40,14 +42,13 @@ function show(name) {
   if (name === 'online') lobby.enter();
   if (name === 'challenge') chUI.enter();
   if (name === 'race') raceUI.enter();
-  if (name === 'name') nameUI.enter();
 }
 
 // ════════════════════════════════════════════════════════════
 //  ホーム
 // ════════════════════════════════════════════════════════════
 function renderHome() {
-  nameUI.renderHome();
+  nameHome.render();
   renderHomeRaces();
   renderHomeChallenges();
   const list = $('#run-list');
@@ -236,7 +237,8 @@ function initBuilderUI() {
     const run = newRun(cloneBlueprint(builder.bp), name, buildSettings);
     // 挑戦: 進化の種を記録しておく (blueprint + 種 で、あとから同じ進化をやり直して記録を確かめられる)
     if (buildCh) run.challenge = { ...(isRace(buildCh) ? { kind: 'race' } : {}), id: buildCh.id, goal: buildCh.goal, seed: (Math.random() * 2 ** 31) | 0, best: null, first: null };
-    startLab(run);
+    // 挑戦・Race Day は記録を追うので止めずに進める。ふだんの生き物は名前の生き物と同じく、第20世代の結果まで見せる
+    startLab(run, false, buildCh ? { mode: 'fast' } : { birth: 'design' });
   });
   const pr = $('#presets');
   // おまかせ: 押すたびに別の体
@@ -299,14 +301,16 @@ function serialize(run) {
     best: run.best ? { gen: run.best.gen, fitness: run.best.fitness, dist: run.best.dist, g: store.f32ToB64(run.best.g) } : null,
     lastRecordGait: run.lastRecordGait, flags: run.flags,
     challenge: run.challenge ? { ...(isRace(run.challenge) ? { kind: 'race' } : {}), id: run.challenge.id, goal: run.challenge.goal, seed: run.challenge.seed, best: packRec(run.challenge.best), first: packRec(run.challenge.first) } : null,
-    ...(run.seed != null ? { seed: run.seed } : {}), ...(run.fromName ? { fromName: run.fromName, nm: run.nm } : {}),
+    ...(run.seed != null ? { seed: run.seed } : {}),
+    ...(run.fromName ? { fromName: run.fromName, nm: run.nm && run.nm.best ? { gen: run.nm.gen, best: { gen: run.nm.best.gen, dist: Math.round(run.nm.best.dist * 10) / 10, g: store.f32ToB64(run.nm.best.g) } } : null } : {}),
   };
 }
 
 function deserialize(d) {
   const run = newRun(d.blueprint, d.name, { ...DEFAULT_SETTINGS, ...d.settings });
   Object.assign(run, { id: d.id, created: d.created, envChanges: d.envChanges || [], journal: d.journal || [], clades: d.clades || {}, cladeHist: d.cladeHist || [], lastRecordGait: d.lastRecordGait, flags: { ...run.flags, ...(d.flags || {}) },
-    seed: d.seed ?? null, fromName: d.fromName || null, nm: d.nm || null });
+    seed: d.seed ?? null, fromName: d.fromName || null,
+    nm: d.nm && d.nm.best ? { gen: d.nm.gen, best: { gen: d.nm.best.gen, dist: d.nm.best.dist, g: store.b64ToF32(d.nm.best.g) } } : null });
   const base = d.genBase || 0;
   // 各世代の環境を復元
   const envAt = g => { let env = null; for (const c of run.envChanges) if (c.gen <= g) env = c.env; return env || envOfSettings(run.settings); };
@@ -330,24 +334,25 @@ function envOfSettings(s) {
 
 function saveCurrent(silent) {
   if (!lab.run || !lab.run.history.length) return;
+  if (lab.birth && lab.run.fromName) return; // 生まれるところを見せている間の名前の生き物は残さない (第20世代の結果で入る)
   const d = serialize(lab.run);
   const ok = store.saveRun(d, metaOf(d));
   lab.lastSaveGen = d.gen;
   if (!silent) toast(ok ? tr('💾 保存しました', '💾 Saved') : tr('保存できませんでした (容量不足)', "Couldn't save (storage is full)"));
 }
 
-function resumeRun(id) {
+/** o.run: すぐ続きを育てる (挑戦・Race Day の画面から)。ふだんは止まったまま開き、「育てる」で動き出す */
+function resumeRun(id, o = {}) {
   const d = store.loadRun(id);
   if (!d) return toast(tr('読み込めませんでした', "Couldn't load it"));
-  if (d.fromName) return openName({ saved: d }); // 名前の生き物は名前の画面で (同じ見た目・同じ数字)
-  startLab(deserialize(d), true);
+  startLab(deserialize(d), true, o.run ? { mode: o.mode || 'fast' } : { paused: true });
 }
 
 // ════════════════════════════════════════════════════════════
 //  進化ラボ
 // ════════════════════════════════════════════════════════════
 const lab = {
-  run: null, worker: null, mode: 'watch', lastRunMode: 'watch', view: 'live',
+  run: null, worker: null, mode: 'pause', lastRunMode: 'fast', view: 'best',
   shown: null, pinned: null, rate: 0, lastSaveGen: 0,
   dirty: { stats: true, timeline: true, clades: true, journal: true },
   tab: 'timeline',
@@ -356,6 +361,7 @@ const lab = {
 const theater = new Theater($('#theater'), {
   onFinish: () => onReplayFinish(),
   onTapBody: hit => {
+    if (!cp.details) return; // 脳を出していないときは何もしない
     if (!hit) { brainView.select(null); return; }
     const L = lab.run.layout.sizes.length;
     if (hit.muscle != null) brainView.select(L - 1, hit.muscle);
@@ -373,10 +379,12 @@ const cladeChart = new CladeChart($('#clades'), {
   },
 });
 
-function startLab(run, resumed = false) {
+/** 生き物のページを開く。o: { birth: 'name'|'design' (生まれるところから見せる), paused: 止まったまま開く (マイ生物から), mode: 動き出す速さ } */
+function startLab(run, resumed = false, o = {}) {
   if (lab.worker) lab.worker.terminate();
+  lab.worker = null; lab.replaying = null; lab.raceRes = null;
   run.layout = brainLayout(run.blueprint, run.settings);
-  lab.run = run; lab.shown = null; lab.pinned = null; lab.view = 'live';
+  lab.run = run; lab.shown = null; lab.pinned = null; lab.view = 'best'; lab.waiting = false;
   lab.lastSaveGen = run.history.length ? run.history[run.history.length - 1].gen : 0;
   run.genTimes = [];
   theater.setRun(run.blueprint, run.layout);
@@ -385,20 +393,43 @@ function startLab(run, resumed = false) {
   timeline.run = run; cladeChart.run = run;
   timeline.selected = null;
   onNeuronSelect(null);
-  $('#lab-name').textContent = run.name;
-  $$('#view-mode button').forEach(b => b.classList.toggle('active', b.dataset.view === 'live'));
+  $$('#view-mode button').forEach(b => b.classList.toggle('active', b.dataset.view === 'best'));
+  $('#cp-banner').classList.add('hidden');
   renderEnvPane();
   Object.keys(lab.dirty).forEach(k => { lab.dirty[k] = true; });
 
-  if (!resumed) addJournal(0, '🥚', [`「${run.name}」誕生。ランダムな脳で進化が始まる`, `"${run.name}" is born. Evolution starts from a random brain`], true, 'start');
-
+  if (!resumed) addJournal(0, '🥚', run.fromName ? [`名前「${run.name}」から誕生。ランダムな脳で進化が始まる`, `Born from the name "${run.name}". Evolution starts from a random brain`] : [`「${run.name}」誕生。ランダムな脳で進化が始まる`, `"${run.name}" is born. Evolution starts from a random brain`], true, 'start');
+  lab.birth = o.birth ? { phase: 'born', kind: o.birth, clock: 0, t0: 0, vgen: 0, shown: -1, cur: null, replayAt: -9 } : null;
+  document.body.classList.toggle('ch-run', !!run.challenge);
+  updateChBar();
+  cpHeader();
+  show('lab');
+  if (o.paused) {
+    // マイ生物から: いちばんの走りを見せて止まっている。Worker は「育てる」で作る (長い記録のやり直しを無駄にしない)
+    setMode('pause');
+    cpPlayBest();
+  } else {
+    startWorker(run, resumed);
+    if (lab.birth) {
+      lab.worker.postMessage({ type: 'until', gen: FIRST_GEN }); // 第20世代で Worker が自分で止まる (見せている世代より先に進みすぎない)
+      cpBornPose();
+      setMode('fast');
+    } else setMode(o.mode || 'fast');
+  }
+  cpRenderResult();
+  updateStats();
+}
+/** 進化の Worker を作る (続きなら、決まった種の生き物は第0世代から黙ってやり直してから進める) */
+function startWorker(run, resumed) {
   const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
   lab.worker = w;
   w.onmessage = ev => {
-    if (ev.data.type === 'gen') onGen(ev.data.s);
-    else if (ev.data.type === 'replay') $('#evo-state').textContent = tr(`続きから: 同じ種で第${ev.data.done}/${ev.data.total}世代までやり直し中…`, `Resuming: replaying gen ${ev.data.done}/${ev.data.total} from the seed…`);
-    else if (ev.data.type === 'ready' && lab.run && lab.run.challenge) setMode(lab.mode);
-    else if (ev.data.type === 'mode' && ev.data.mode === 'pause' && lab.onPaused) { const f = lab.onPaused; lab.onPaused = null; f(); }
+    if (lab.worker !== w) return;
+    const m = ev.data;
+    if (m.type === 'gen') onGen(m.s);
+    else if (m.type === 'replay') { lab.replaying = m; $('#evo-state').textContent = tr(`続きから: 同じ種で第${m.done}/${m.total}世代までやり直し中…`, `Resuming: replaying gen ${m.done}/${m.total} from the seed…`); cpRenderStats(); }
+    else if (m.type === 'ready') { if (lab.replaying) { lab.replaying = null; setMode(lab.mode); cpRenderStats(); } else if (lab.run && lab.run.challenge) setMode(lab.mode); }
+    else if (m.type === 'mode' && m.mode === 'pause' && lab.onPaused) { const f = lab.onPaused; lab.onPaused = null; f(); }
   };
   w.onerror = e => { console.error(e); toast(tr('進化エンジンでエラーが発生しました', 'The evolution engine hit an error')); };
   const last = run.history[run.history.length - 1];
@@ -409,8 +440,9 @@ function startLab(run, resumed = false) {
     opts.challenge = run.challenge.goal * 100;
     if (resumed && last) opts.replay = last.gen + 1;
   } else if (run.seed != null) {
-    // 名前の生き物: 決まった種でやり直してから続ける (名前の画面・ほかの端末と同じ進化のまま)
+    // 名前の生き物: 決まった種でやり直してから続ける (ほかの端末・動画と同じ進化のまま)。毎世代、鼻先の12秒の距離も測る
     opts.seed = run.seed;
+    if (run.fromName) opts.challenge = MEASURE_CM;
     if (resumed && last) opts.replay = last.gen + 1;
   } else if (resumed && last) {
     opts.startGen = last.gen + 1;
@@ -423,21 +455,25 @@ function startLab(run, resumed = false) {
     addJournal(last.gen + 1, '⏯', ['保存した続きから進化を再開', 'Resumed evolution from the saved point'], false, 'resume');
   }
   w.postMessage({ type: 'init', blueprint: run.blueprint, settings: run.settings, opts });
-  document.body.classList.toggle('ch-run', !!run.challenge);
-  if (run.challenge && !resumed) lab.mode = 'fast'; // 挑戦は結果が早く見たい (観察にも切り替えられる)
-  updateChBar();
-  setMode(lab.mode);
-  show('lab');
-  if (resumed && lastWithG) playGen(lastWithG);
-  updateStats();
+}
+/** 止まったまま開いた生き物は、動かすときに Worker を作る */
+function ensureWorker() {
+  if (!lab.worker && lab.run) startWorker(lab.run, lab.run.history.length > 0);
 }
 
 function setMode(mode) {
+  const was = lab.mode;
+  if (mode === 'watch' && lab.birth) mode = 'fast'; // 生まれるところを見せている間は、見せ方の時計が劇場を動かす
+  if (mode !== 'pause') ensureWorker();
+  // 観察モード = 1世代ずつ再生と同期するので、劇場は「最新」に (ほかの見せ方のままだと進化が進まない)
+  if (mode === 'watch' && lab.view !== 'live' && !lab.birth) setView('live');
   lab.mode = mode;
   if (mode !== 'pause') lab.lastRunMode = mode;
   $$('#evo-mode button').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
   lab.worker && lab.worker.postMessage({ type: 'mode', mode });
-  $('#evo-state').textContent = { pause: tr('一時停止中', 'Paused'), watch: tr('観察モード: 1世代ずつ再生と同期', 'Watch mode: one generation per replay'), fast: tr('高速モード: 裏で全力で進化中', 'Fast mode: evolving at full speed in the background') }[mode];
+  if (!lab.replaying) $('#evo-state').textContent = { pause: tr('一時停止中', 'Paused'), watch: tr('観察モード: 1世代ずつ再生と同期', 'Watch mode: one generation per replay'), fast: tr('高速モード: 裏で全力で進化中', 'Fast mode: evolving at full speed in the background') }[mode];
+  if ((was === 'pause') !== (mode === 'pause')) cpRenderResult(); // 「▶ 育てる」⇔「⏸ 止める」
+  cpRenderStats();
 }
 
 function onGen(s) {
@@ -450,6 +486,12 @@ function onGen(s) {
     clade: s.champ.clade, g: s.champ.genome, pg: s.champ.parentGenome, top: s.top, env: s.env,
     dist: s.champ.distance, born: s.champ.born, gait: s.champ.gait,
   };
+  // 名前の生き物: 見出しの数字は鼻先の12秒の距離 (動画・挑戦と同じ測り方)。そのいちばんを run.nm に
+  if (run.fromName && s.ch) {
+    e.nd = s.ch.dist;
+    if (!run.nm || !run.nm.best || s.ch.dist > run.nm.best.dist) { run.nm = { gen: s.gen, best: { gen: s.gen, dist: s.ch.dist, g: s.champ.genome } }; lab.bestNew = true; }
+    else run.nm.gen = s.gen;
+  }
   run.history.push(e);
   if (s.clades) for (const c of s.clades) run.clades[c.id] = c;
   run.cladeHist.push({ g: s.gen, c: s.cladeCounts });
@@ -485,6 +527,7 @@ function onGen(s) {
     }
     run.lastRecordGait = s.champ.gait;
     run.flags.stall = false;
+    if (!run.fromName) lab.bestNew = true;
     checkMilestones(s.gen, s.best, obj);
   }
   if (s.newClade) addJournal(s.gen, '🌿', [`新系統「${s.newClade.label}」誕生 — 記録を大きく塗り替えた個体が祖となる`, `New lineage "${s.newClade.label}" — founded by a big record-breaker`], false, 'clade');
@@ -503,8 +546,9 @@ function onGen(s) {
   if (run.challenge && s.ch) trackChallenge(run, s);
 
   Object.keys(lab.dirty).forEach(k => { lab.dirty[k] = true; });
-  // 最新表示なら、何も再生していなければすぐ再生
-  if (lab.view === 'live' && (!theater.main || lab.waiting)) { lab.waiting = false; playGen(e); }
+  // 最新表示なら、何も再生していなければすぐ再生 (生まれるところを見せている間は、見せ方の時計にまかせる)
+  if (!lab.birth && lab.view === 'live' && (!theater.main || lab.waiting)) { lab.waiting = false; playGen(e); }
+  if (!lab.birth && lab.view === 'best' && !theater.main) cpPlayBest();
   if (s.gen - lab.lastSaveGen >= 25) saveCurrent(true);
 }
 
@@ -657,7 +701,7 @@ function playGen(e) {
   const ghosts = (e.top || []).map(t => ({ genome: t.genome, hue: run.clades[t.clade] ? run.clades[t.clade].hue : 200 }));
   theater.play({ kind: 'single', gen: e.gen, genome: e.g, env: e.env, ghosts, record: recordFlag(e.env) });
   brainView.setGenomes(e.g, e.pg);
-  if (lab.mode === 'watch' && lab.view === 'live') lab.worker.postMessage({ type: 'grant' });
+  if (lab.mode === 'watch' && lab.view === 'live' && lab.worker) lab.worker.postMessage({ type: 'grant' });
   updateCaption();
   updateBrainNote();
   $('#th-result').classList.remove('show');
@@ -693,6 +737,9 @@ function playParade() {
 
 function onReplayFinish() {
   const run = lab.run, H = run.history;
+  if (lab.birth) { if (lab.birth.cur) cpBirthPlay(); else cpBornPose(); return; }
+  if (lab.view === 'race') { cpShowRaceResult(); return; }
+  if (lab.view === 'best') { cpPlayBest(); return; }
   if (lab.view === 'live') {
     const latest = H[H.length - 1];
     if (latest && lab.shown && latest.gen !== lab.shown.gen) playGen(latest);
@@ -724,6 +771,7 @@ function setView(v, play = true) {
   if (v !== 'pinned') { timeline.selected = null; lab.dirty.timeline = true; }
   if (!play) return;
   const H = lab.run.history;
+  if (v === 'best') cpPlayBest();
   if (v === 'live' && H.length) playGen(H[H.length - 1]);
   if (v === 'pinned') pinGen(lab.pinned ?? (lab.shown ? lab.shown.gen : 0));
   if (v === 'parade') playParade();
@@ -734,6 +782,7 @@ function updateCaption() {
   if (!e) return;
   let title;
   if (lab.view === 'parade') title = tr('進化のパレード — 節目の世代が同時に走る', 'Evolution parade — milestone generations run together');
+  else if (lab.view === 'best') title = tr(`いちばん · 第${e.gen}世代`, `Best so far · gen ${e.gen}`);
   else title = tr(`第${e.gen}世代のチャンピオン${lab.view === 'pinned' ? ' (選択中)' : ''}`, `Gen ${e.gen} champion${lab.view === 'pinned' ? ' (picked)' : ''}`);
   $('#th-title').textContent = title;
   const c = run.clades[e.clade];
@@ -770,6 +819,283 @@ function updateBrainNote() {
     note.innerHTML = tr('進化で獲得した結合の強さ。<span class="pos">橙</span>=興奮性 / <span class="neg">青</span>=抑制性。太いほど強い結合', 'Connection strengths found by evolution. <span class="pos">Orange</span> = excitatory / <span class="neg">blue</span> = inhibitory. Thicker = stronger');
   } else {
     note.innerHTML = tr('いま流れている信号 (重み×活性)。光の粒は強い信号。ニューロンや体の筋肉を<b>タップ</b>すると対応関係が見えます', 'Signals flowing right now (weight × activation). Bright dots are strong signals. <b>Tap</b> a neuron or a muscle on the body to see what connects to what');
+  }
+}
+
+// ════════════════════════════════════════════════════════════
+//  生き物のページ (どの生き物も同じ形)
+//  名前・印 (🧬 名前から / ✏ 設計) → いちばんの走り → 世代といちばんの数字 → ▶ 育てる / 🏁 勝負 / 📤 シェア / ✏ 改造
+//  脳・グラフ・系統・物語・環境・再生の切り替えは「🔬 くわしく見る」(開いたままにすると次も開く)
+//  新しい生き物 (名前・設計) は「生まれた → 第0世代 → 1秒に4世代 → 第20世代の結果」を見せてからマイ生物に入る
+// ════════════════════════════════════════════════════════════
+const SHARE_BASE = 'https://eieimuse-ctrl.github.io/softevo/';
+const cp = { details: (() => { try { return localStorage.getItem('softevo/details') === '1'; } catch { return false; } })() };
+
+/** いちばんの記録 (見出しの数字): 名前の生き物は鼻先の12秒の距離、ほかはその目標の記録 → { gen, value, g } */
+function cpBest(run = lab.run) {
+  if (!run) return null;
+  if (run.fromName && run.nm && run.nm.best && run.nm.best.g) return { gen: run.nm.best.gen, value: run.nm.best.dist, g: run.nm.best.g };
+  if (run.best && run.best.g) return { gen: run.best.gen, value: run.best.fitness, g: run.best.g };
+  return null;
+}
+/** 第 g 世代までのいちばん (生まれるところを見せている間: 届いた世代の記録から) */
+function cpBestAt(g) {
+  const run = lab.run;
+  let b = null;
+  for (const e of run.history) {
+    if (e.gen > g) break;
+    const v = run.fromName ? e.nd : e.best;
+    if (!e.g || v == null) continue;
+    if (!b || v > b.value) b = { gen: e.gen, value: v, g: e.g };
+  }
+  return b;
+}
+function cpSubtitle(run) {
+  const st = run.settings, T = TERRAINS[st.terrain], O = OBJECTIVES[st.objective];
+  const kind = run.fromName ? tr('名前から生まれた体', 'Body grown from its name') : tr('自分で設計した体', 'Designed by hand');
+  return `${kind} · ${T ? `${T.icon} ${T.name}` : st.terrain} · ${O ? O.name : st.objective} · ${tr(`${st.evalSeconds}秒`, `${st.evalSeconds} s`)}`;
+}
+function cpHeader() {
+  const run = lab.run;
+  if (!run) return;
+  const named = !!run.fromName, mark = $('#cp-mark');
+  $('#lab-name').textContent = run.name;
+  mark.textContent = named ? '🧬' : '✏';
+  mark.title = named ? tr('名前から生まれた体 (名前を打てば、だれでも同じ生き物)', 'Body grown from its name (anyone who types it gets the same creature)') : tr('自分で設計した体', 'A body designed by hand');
+  $('#lab-sub').textContent = cpSubtitle(run);
+  $('#m-rename').classList.toggle('hidden', named);
+  cpSetURL();
+}
+// 名前の生き物を開いている間は URL を ?name=NAME に (読み込み直しても・URL を送っても同じ生き物)
+function cpSetURL() {
+  try {
+    const u = new URL(location.href), run = lab.run;
+    if (run && run.fromName) u.searchParams.set('name', run.name); else u.searchParams.delete('name');
+    u.searchParams.delete('go');
+    history.replaceState(null, '', u.pathname + u.search);
+  } catch { /* ignore */ }
+}
+function cpClearURL() {
+  try { const u = new URL(location.href); if (!u.searchParams.has('name')) return; u.searchParams.delete('name'); history.replaceState(null, '', u.pathname + u.search); } catch { /* ignore */ }
+}
+
+/** 世代・いちばんの数字・状態 (0.25 秒ごと。結果の見出しの文字もここで更新し、ボタンは作り直さない) */
+function cpRenderStats() {
+  const run = lab.run;
+  if (!run) return;
+  const H = run.history, last = H[H.length - 1], B = lab.birth;
+  const g = B ? B.shown : last ? last.gen : -1, b = B ? B.cur : cpBest();
+  $('#cp-gen').textContent = g < 0 ? tr('生まれた！', 'Born!') : genLabel(g);
+  $('#cp-best').textContent = b ? tr(`いちばん: ${metricText(run, b.value)}`, `best: ${metricText(run, b.value)}`) : '';
+  $('#cp-progress').classList.toggle('hidden', !B);
+  if (B) $('#cp-bar').style.width = `${Math.round(Math.min(1, Math.max(0, g + 1) / (FIRST_GEN + 1)) * 100)}%`;
+  const tries = Math.max(0, g + 1) * run.settings.population, rp = lab.replaying;
+  $('#cp-state').textContent = rp ? tr(`続きから: 同じ種で第${rp.done}/${rp.total}世代までやり直し中…`, `Resuming: replaying gen ${rp.done}/${rp.total} from the seed…`)
+    : B ? (g < 0 ? (run.fromName ? tr('名前から体が生まれました。脳はまだランダム', 'A body grew from the name. Its brain is still random') : tr('設計した体ができました。脳はまだランダム', 'Your body is ready. Its brain is still random'))
+      : run.fromName ? tr(`歩き方を学んでいます… ${Math.min(g, FIRST_GEN)} / ${FIRST_GEN} 世代`, `Learning to walk… gen ${Math.min(g, FIRST_GEN)} / ${FIRST_GEN}`)
+        : tr(`動き方を学んでいます… ${Math.min(g, FIRST_GEN)} / ${FIRST_GEN} 世代`, `Learning to move… gen ${Math.min(g, FIRST_GEN)} / ${FIRST_GEN}`))
+    : lab.mode === 'fast' ? tr(`進化中… ${g + 1} 世代 (${tries.toLocaleString()} 回)`, `Evolving… ${g + 1} generations (${tries.toLocaleString('en-US')} tries)`)
+      : lab.mode === 'watch' ? tr('観察中: 1世代ずつ再生と同期', 'Watching: one generation per replay')
+        : g >= 0 ? tr(`止まっています · ${tries.toLocaleString()} 回の試行`, `Paused · ${tries.toLocaleString('en-US')} tries so far`) : '';
+  if (!B && lab.cpHead && lab.cpHead.isConnected) {
+    lab.cpHead.textContent = headText(run, b);
+    lab.cpSub.textContent = subText(run, b, tries);
+  }
+}
+/** 結果と4つのボタン (育てる/止める が切り替わったときと、開いたとき・生まれ終わったときに作り直す) */
+function cpRenderResult() {
+  const run = lab.run, box = $('#cp-result');
+  if (!run) return;
+  if (lab.birth) { box.classList.add('hidden'); box.innerHTML = ''; lab.cpHead = null; return; }
+  const b = cpBest(), H = run.history, last = H[H.length - 1];
+  const tries = ((last ? last.gen : 0) + 1) * run.settings.population, running = lab.mode !== 'pause';
+  const saved = store.listRuns().some(m => m.id === run.id);
+  box.innerHTML = '';
+  box.classList.remove('hidden');
+  lab.cpHead = el('b', { class: 'nm-head' }, headText(run, b));
+  lab.cpSub = el('small', {}, subText(run, b, tries));
+  lab.cpRaceBox = el('div', { class: 'cp-race hidden' });
+  box.append(lab.cpHead, lab.cpSub,
+    el('div', { class: 'cp-actions' },
+      el('button', { class: `btn ${running ? 'ghost' : 'primary'} cp-grow`, onclick: cpToggleGrow }, running ? tr('⏸ 止める', '⏸ Pause') : tr('▶ 育てる', '▶ Evolve more')),
+      el('button', { class: 'btn gold', disabled: !b, onclick: cpRaceMenu }, tr('🏁 勝負', '🏁 Race')),
+      el('button', { class: 'btn ghost', disabled: !b, onclick: cpShare }, tr('📤 シェア', '📤 Share')),
+      el('button', { class: 'btn ghost', onclick: cpEdit }, tr('✏ 改造', '✏ Edit body'))),
+    lab.cpRaceBox,
+    el('p', { class: 'dim nm-note' }, !saved ? ''
+      : run.fromName ? tr('📥 マイ生物に入っています。友だちの名前でも試せます (ホームの名前の欄から)', "📥 Saved in My creatures. Try a friend's name too — on the home screen.")
+        : tr('📥 マイ生物に入っています', '📥 Saved in My creatures')));
+}
+/** 劇場: いちばんの走り (ふだんの見せ方)。進化中にいちばんが変わると、いまの走りが終わったところで新しい走りに */
+function cpPlayBest() {
+  const run = lab.run;
+  if (!run) return;
+  const b = cpBest();
+  if (!b) { const H = run.history, e = H.length ? nearestWithGenome(H[H.length - 1].gen) : null; if (e) playGen(e); return; }
+  lab.bestNew = false; lab.bestPlayedAt = performance.now();
+  const e = entryAt(b.gen), env = (e && e.env) || envOfSettings(run.settings), live = liveMetric(run);
+  theater.play({ kind: 'single', gen: b.gen, genome: b.g, env, ghosts: [], score: u => `${run.name} · ${genLabel(b.gen)} · ${live(u)} · ${(u.t / FPS).toFixed(1)} s` });
+  lab.shown = e ? { ...e, g: b.g } : { gen: b.gen, g: b.g, pg: null, clade: null, env, born: null };
+  brainView.setGenomes(b.g, lab.shown.pg || null);
+  updateCaption(); updateBrainNote();
+  $('#th-result').classList.remove('show');
+}
+
+// ─── 生まれる (新しい生き物: 名前・設計) ───
+function cpBornPose() {
+  const run = lab.run;
+  theater.play({ kind: 'single', genome: new Float32Array(genomeLength(run.layout.sizes)), env: { ...envOfSettings(run.settings), evalSeconds: 1.2 }, ghosts: [], score: () => tr('生まれた！', 'Born!') });
+}
+/** 見せる時計: 生まれた (1 秒) → 第0世代のチャンピオン (2.6 秒) → 1 秒に 4 世代 → 第20世代で結果。遅い端末では Worker を待つ */
+function cpBirthTick(dt) {
+  const B = lab.birth, H = lab.run.history;
+  B.clock += dt;
+  const avail = H.length ? H[H.length - 1].gen : -1;
+  if (B.phase === 'born') {
+    if (B.clock >= 1.0 && avail >= 0) { B.phase = 'gen0'; B.t0 = B.clock; cpBirthShow(0, true); }
+    return;
+  }
+  if (B.phase === 'gen0') { if (B.clock - B.t0 >= 2.6) { B.phase = 'evolve'; B.vgen = 0; } return; }
+  B.vgen = Math.min(B.vgen + dt * 4, avail, FIRST_GEN);
+  const g = Math.floor(B.vgen);
+  if (g !== B.shown) cpBirthShow(g, B.clock - B.replayAt > 1.2);
+  if (g >= FIRST_GEN) cpBirthDone();
+}
+function cpBirthShow(g, replay) {
+  const B = lab.birth;
+  B.shown = g;
+  const b = cpBestAt(g), changed = b && (!B.cur || b.gen !== B.cur.gen);
+  B.cur = b;
+  if (changed && replay) cpBirthPlay();
+  cpRenderStats();
+}
+function cpBirthPlay() {
+  const B = lab.birth, b = B.cur, run = lab.run;
+  if (!b) return;
+  B.replayAt = B.clock;
+  const live = liveMetric(run);
+  theater.play({ kind: 'single', gen: b.gen, genome: b.g, env: envOfSettings(run.settings), ghosts: [], score: u => `${run.name} · ${genLabel(b.gen)} · ${live(u)} · ${(u.t / FPS).toFixed(1)} s` });
+  brainView.setGenomes(b.g, null);
+}
+function cpBirthDone() {
+  const run = lab.run;
+  lab.birth = null;
+  setMode('pause'); // Worker は第20世代で自分で止まっている
+  saveCurrent(true);
+  cpPlayBest();
+  cpRenderResult(); cpRenderStats();
+  if (store.listRuns().some(m => m.id === run.id)) toast(tr(`📥 ${run.name} をマイ生物に入れました`, `📥 ${run.name} is in My creatures now`));
+}
+
+// ─── 4つのボタン ───
+function cpToggleGrow() {
+  if (!lab.run) return;
+  if (lab.mode === 'pause') {
+    $('#cp-banner').classList.add('hidden');
+    if (lab.view === 'race') setView('best');
+    setMode(cp.details ? (lab.lastRunMode || 'fast') : 'fast');
+  } else pauseLab().then(() => { saveCurrent(true); cpRenderResult(); }); // 計算中だった世代まで受け取ってから保存
+}
+/** 🏁 勝負: だれと? (今日の動画の生き物 / Race Day の顔ぶれ はこの画面で、マイ生物とは「かけっこ」で) */
+async function cpRaceMenu() {
+  const box = lab.cpRaceBox;
+  if (!box) return;
+  if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
+  box.innerHTML = '';
+  box.classList.remove('hidden');
+  box.append(el('span', { class: 'dim' }, tr('だれと勝負？', 'Race against:')));
+  const t = nameHome.today || await nameHome.loadToday().catch(() => null);
+  if (t) {
+    const nm = t.kind === 'challenge' && t.meta.name ? ` ${t.meta.name}` : '';
+    box.append(el('button', { class: 'btn gold small', onclick: () => cpRaceToday(t) }, t.kind === 'race' ? tr(`🏁 Race Day #${+t.race.id} の顔ぶれ`, `🏁 The Race Day #${+t.race.id} lineup`) : tr(`🏁 動画の #${t.meta.id}${nm}`, `🏁 #${t.meta.id}${nm} from the video`)));
+  }
+  box.append(el('button', { class: 'btn ghost small', onclick: cpArena }, tr('🏃 マイ生物と並べる (かけっこ)', '🏃 Line up with my creatures')));
+}
+/** 今日の動画の生き物 (Race Day の日は顔ぶれ) と、この画面の劇場で並べて走る (平地・12秒・その回のゴールまで) */
+async function cpRaceToday(t) {
+  const run = lab.run, b = cpBest();
+  if (!run || !b || !t) return;
+  if (lab.mode !== 'pause') { setMode('pause'); saveCurrent(true); }
+  let res;
+  try { res = await raceLanesToday(t, { bp: run.blueprint, settings: run.settings, g: b.g, name: run.name, label: `${run.name} · ${genLabel(b.gen)}` }); }
+  catch { toast(tr('読み込めませんでした', "Couldn't load it")); return; }
+  if (lab.run !== run) return;
+  lab.raceRes = res; lab.raceToday = t; lab.view = 'race';
+  theater.knock.forEach(k => k.fill(0)); updateKnockUI(); // 勝負は脳をまるごと使う
+  $('#cp-banner').classList.add('hidden');
+  if (lab.cpRaceBox) lab.cpRaceBox.classList.add('hidden');
+  theater.play({ kind: 'lanes', lanes: res.lanes, map: true, main: 0 });
+  track('r');
+  $('#screen-lab .theater-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function cpShowRaceResult() {
+  const r = lab.raceRes, box = $('#cp-banner'), run = lab.run;
+  if (!r || !run) return;
+  const n = r.all.length, p = r.all.indexOf(r.you) + 1, w = r.all[0];
+  let head, sub;
+  if (r.you.cross == null) { head = tr(`ゴールできず (12秒で ${fmtM(r.you.dist)} / ${r.D / 100} m)`, `Didn't finish: ${fmtM(r.you.dist)} of ${r.D / 100} m in 12 s`); sub = tr('「▶ 育てる」で強くしてから、もう一度', 'Evolve it more, then race again'); }
+  else if (p === 1) { head = tr(`🏁 ${run.name} の勝ち！ ${r.you.cross.toFixed(2)} 秒`, `🏁 ${run.name} wins! ${r.you.cross.toFixed(2)} s`); sub = n > 1 && r.all[1].cross != null ? tr(`2位と ${(r.all[1].cross - r.you.cross).toFixed(2)} 秒差`, `${(r.all[1].cross - r.you.cross).toFixed(2)} s ahead`) : ''; }
+  else { head = tr(`${n}体中 ${p}位 · ${r.you.cross.toFixed(2)} 秒`, `${run.name} finished ${p} of ${n} · ${r.you.cross.toFixed(2)} s`); sub = tr(`1位 ${w.label} ${w.cross != null ? `${w.cross.toFixed(2)} 秒` : ''}`, `Winner ${w.label} ${w.cross != null ? `${w.cross.toFixed(2)} s` : ''}`); }
+  box.innerHTML = '';
+  box.append(el('b', {}, head), el('small', {}, sub), el('div', { class: 'ch-banner-btns' },
+    el('button', { class: 'btn ghost small', onclick: () => cpRaceToday(lab.raceToday) }, tr('↺ もう一度', '↺ Again')),
+    el('button', { class: 'btn ghost small', onclick: () => { box.classList.add('hidden'); setView('best'); } }, tr('✕ とじる', '✕ Close'))));
+  box.classList.remove('hidden');
+}
+/** マイ生物と並べる: この生き物 (いちばんの世代) を入れて「かけっこ」へ */
+async function cpArena() {
+  const run = lab.run;
+  if (!run) return;
+  await pauseLab();
+  saveCurrent(true);
+  const c = arena.candidates().find(x => x.id === run.id);
+  if (c) { const si = Math.max(0, c.snaps.findIndex(x => /🏆/.test(x.tag))); arena.setup({ racer: arena.fighter(c, si) }); }
+  closeLabWorker();
+  show('arena');
+}
+/** 📤 シェア: 画像 (名前・生き物・数字・softevo.app) と文。名前の生き物は ?name= のリンク (開いた人に同じ生き物が生まれる) */
+async function cpShare() {
+  const run = lab.run, b = cpBest();
+  if (!run || !b) return;
+  const named = !!run.fromName, m = metricText(run, b.value), obj = named ? 'distance' : run.settings.objective, sec = run.settings.evalSeconds;
+  const url = named ? `${SHARE_BASE}?name=${encodeURIComponent(run.name)}&src=share` : `${SHARE_BASE}?src=share`;
+  const did = obj === 'jump' ? tr(`${m} 跳べるようになった`, `jumps ${m}`) : obj === 'efficiency' ? tr(`省エネ記録 ${m} を出した`, `scores ${m} on efficiency`) : tr(`${sec}秒で ${m} 歩けるようになった`, `walks ${m} in ${sec} s`);
+  const text = named ? tr(`私の名前「${run.name}」から生まれた生き物が、12秒で ${m} 歩いた 🧬 あなたの名前は何になる？`, `My name ${run.name} became this creature 🧬 It walks ${m} in 12 s. What does your name become?`)
+    : tr(`自分で設計した「${run.name}」が、${b.gen}世代の進化で${did} 🧬 あなたもつくってみて`, `I designed ${run.name} — after ${b.gen} generations of evolution it ${did} 🧬 Make your own:`);
+  let file = null;
+  try { file = await shareCard({ run, rec: b, layout: run.layout }); } catch (e) { console.error(e); }
+  const copy = async () => { await navigator.clipboard.writeText(`${text} ${url}`); toast(tr('📋 リンクつきの文をコピーしました', '📋 Copied the text with the link')); };
+  try {
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], text: `${text} ${url}` });
+    else if (navigator.share) await navigator.share({ text, url });
+    else { await copy(); if (file) downloadFile(file); }
+    track('h'); // シェア (匿名)
+  } catch (e) { if (e && e.name !== 'AbortError') { try { await copy(); } catch { toast(url); } } }
+}
+function downloadFile(file) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+/** ✏ 改造: この体をもとに設計画面へ (名前の生き物は名前のまま ✏ の別の生き物に、設計した生き物は ・改 / II) */
+function cpEdit() {
+  const r = lab.run;
+  if (!r) return;
+  saveCurrent(true);
+  openBuilder(r.blueprint, r.fromName ? r.name : r.name + tr('・改', ' II'), r.settings, r.challenge ? chCtx(r.challenge.id, r.challenge.goal, r.settings, r.challenge.kind) : null);
+}
+/** 🔬 くわしく見る: 脳・グラフ・系統・物語・環境・再生の切り替え・進化の速さ (開いたままなら次も開く) */
+function cpSetDetails(on, persist = true) {
+  cp.details = !!on;
+  document.body.classList.toggle('lab-details', cp.details);
+  const b = $('#cp-more');
+  b.textContent = cp.details ? tr('🔬 くわしく見るをとじる ▴', '🔬 Hide the close-up ▴') : tr('🔬 くわしく見る (脳・グラフ・系統・物語・環境) ▾', '🔬 Look closer (brain, charts, lineages, story, world) ▾');
+  b.setAttribute('aria-expanded', String(cp.details));
+  if (persist) { try { localStorage.setItem('softevo/details', cp.details ? '1' : '0'); } catch { /* ignore */ } }
+  if (cp.details) { brainView.lastSize = ''; Object.keys(lab.dirty).forEach(k => { lab.dirty[k] = true; }); }
+  else if (lab.run && !lab.birth) {
+    brainView.select(null);
+    if (lab.mode === 'watch') setMode('fast');
+    if (lab.view !== 'best' && lab.view !== 'race') setView('best');
   }
 }
 
@@ -836,6 +1162,12 @@ function renderEnvPane() {
       `🏁 This is a racer for ${ctxName(run.challenge)}, so the world and the evolution settings are fixed to match the videos (flat · gravity ${s.gravity.toFixed(1)}G · friction ${s.friction.toFixed(2)} · ${s.evalSeconds} s · ${s.population} per generation · brain ${run.layout.sizes.join('→')} · mutation ${Math.round(s.mutationRate * 100)}% / ${s.mutationSize}). Anyone can redo the same evolution from your body and seed to check your record. Records count up to gen ${RULES.maxGen}.`)));
     return;
   }
+  if (run.fromName) {
+    pane.append(el('p', { class: 'pane-note' }, tr(
+      `🧬 名前から生まれた生き物なので、環境と進化の設定は固定しています (平地・重力 ${s.gravity.toFixed(1)}G・摩擦 ${s.friction.toFixed(2)}・${s.evalSeconds}秒・${s.population}体・脳 ${run.layout.sizes.join('→')}・変異 ${Math.round(s.mutationRate * 100)}% / ${s.mutationSize})。だから、同じ名前を打てばだれの端末でもまったく同じ進化になります。ちがう世界で試したいときは「✏ 改造」から。`,
+      `🧬 This creature grew from its name, so the world and the evolution settings are fixed (flat · gravity ${s.gravity.toFixed(1)}G · friction ${s.friction.toFixed(2)} · ${s.evalSeconds} s · ${s.population} per generation · brain ${run.layout.sizes.join('→')} · mutation ${Math.round(s.mutationRate * 100)}% / ${s.mutationSize}). That's why the same name grows exactly the same evolution on anyone's phone. To try another world, use “✏ Edit body”.`)));
+    return;
+  }
   if (run.challenge) {
     pane.append(el('p', { class: 'pane-note' }, tr(
       `🏁 #${run.challenge.id} の挑戦なので、環境と進化の設定は動画と同じに固定しています (${TERRAINS[s.terrain] ? TERRAINS[s.terrain].name : s.terrain}・重力 ${s.gravity.toFixed(1)}G・摩擦 ${s.friction.toFixed(2)}・${s.evalSeconds}秒・${s.population}体・脳 ${run.layout.sizes.join('→')}・変異 ${Math.round(s.mutationRate * 100)}% / ${s.mutationSize})。条件を変えずに進化させるので、体と進化の種から同じ進化をやり直して記録を確かめられます。記録に数えるのは第${RULES.maxGen}世代までです。`,
@@ -854,15 +1186,15 @@ function renderEnvPane() {
 function appendMutationRows(pane, run) {
   const s = run.settings;
   pane.append(el('h4', {}, tr('変異 (即時反映・記録には影響なし)', 'Mutation (applies now, records unaffected)')));
-  pane.append(sliderRow(tr('変異の確率', 'Mutation rate'), s.mutationRate, 0.01, 0.3, 0.01, v => `${Math.round(v * 100)}%`, v => { s.mutationRate = v; lab.worker.postMessage({ type: 'env', env: { mutationRate: v } }); }));
-  pane.append(sliderRow(tr('変異の大きさ', 'Mutation size'), s.mutationSize, 0.05, 1, 0.05, v => v.toFixed(2), v => { s.mutationSize = v; lab.worker.postMessage({ type: 'env', env: { mutationSize: v } }); }));
+  pane.append(sliderRow(tr('変異の確率', 'Mutation rate'), s.mutationRate, 0.01, 0.3, 0.01, v => `${Math.round(v * 100)}%`, v => { s.mutationRate = v; lab.worker && lab.worker.postMessage({ type: 'env', env: { mutationRate: v } }); }));
+  pane.append(sliderRow(tr('変異の大きさ', 'Mutation size'), s.mutationSize, 0.05, 1, 0.05, v => v.toFixed(2), v => { s.mutationSize = v; lab.worker && lab.worker.postMessage({ type: 'env', env: { mutationSize: v } }); }));
   pane.append(el('p', { class: 'pane-note dim' }, tr(`個体数 ${s.population}体 / 脳 ${run.layout.sizes.join('→')} (これらは新しい実験で変更できます)`, `Population ${s.population} / brain ${run.layout.sizes.join('→')} (change these in a new experiment)`)));
 }
 
 function changeEnv(patch, debounce) {
   const run = lab.run;
   Object.assign(run.settings, patch);
-  const apply = () => lab.worker.postMessage({ type: 'env', env: envOfSettings(run.settings) });
+  const apply = () => { lab.worker && lab.worker.postMessage({ type: 'env', env: envOfSettings(run.settings) }); $('#lab-sub').textContent = cpSubtitle(run); };
   clearTimeout(envTimer);
   if (debounce) envTimer = setTimeout(apply, 500); else apply();
 }
@@ -887,7 +1219,7 @@ function updateStats() {
   const T = run.genTimes;
   const rate = T.length > 1 && performance.now() - T[T.length - 1] < 5000 ? (T.length - 1) / ((T[T.length - 1] - T[0]) / 60000) : 0;
   $('#st-rate').textContent = rate > 0 ? Math.round(rate) : '—';
-  $('#lab-sub').textContent = `${TERRAINS[run.settings.terrain].icon} ${TERRAINS[run.settings.terrain].name} · ${OBJECTIVES[run.settings.objective].name}`;
+  $('#lab-sub').textContent = cpSubtitle(run);
 }
 
 function initLabUI() {
@@ -929,14 +1261,15 @@ function initLabUI() {
   });
   document.addEventListener('click', () => $('#lab-menu-pop').classList.add('hidden'));
   $('#m-export').addEventListener('click', () => { saveCurrent(true); exportRun(lab.run.id); });
-  $('#m-edit').addEventListener('click', () => { const r = lab.run; openBuilder(r.blueprint, r.name + tr('・改', ' II'), r.settings, r.challenge ? chCtx(r.challenge.id, r.challenge.goal, r.settings, r.challenge.kind) : null); });
+  $('#cp-more').addEventListener('click', () => cpSetDetails(!cp.details));
   $('#m-help').addEventListener('click', showHelp);
   $('#m-rename').addEventListener('click', async () => {
-    const v = await askText(tr('新しい名前', 'New name'), { value: lab.run.name, placeholder: tr('16文字まで', 'Up to 16 characters') });
-    if (v && lab.run) { lab.run.name = v; $('#lab-name').textContent = lab.run.name; saveCurrent(true); }
+    if (lab.run && lab.run.fromName) return toast(tr('名前から生まれた生き物の名前は変えられません (名前が体のもとなので)', "A creature grown from its name keeps that name (the name is where its body comes from)"));
+    const v = await askText(tr('新しい名前', 'New name'), { value: lab.run.name, placeholder: tr('20文字まで', 'Up to 20 characters') });
+    const nm = normName(v);
+    if (nm && lab.run) { lab.run.name = nm; cpHeader(); saveCurrent(true); cpRenderResult(); }
   });
-  window.addEventListener('pagehide', () => { if (screen === 'lab' || lab.worker) saveCurrent(true); if (screen === 'name') nameUI.save(); });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && screen === 'name') nameUI.save(); });
+  window.addEventListener('pagehide', () => { if (screen === 'lab' || lab.worker) saveCurrent(true); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && (screen === 'lab' || lab.worker)) saveCurrent(true); });
   window.addEventListener('keydown', e => {
     if (screen !== 'lab' || e.target.tagName === 'INPUT') return;
@@ -961,26 +1294,32 @@ function guarded(name, fn) {
 function frame(t) {
   requestAnimationFrame(frame); // 先に次のフレームを予約する (この先で何が起きてもループは止まらない)
   const dt = Math.min(0.1, Math.max(0, (t - lastT) / 1000)); lastT = t;
-  if (screen === 'home') guarded('home', () => nameUI.frameDemo(dt));
+  if (screen === 'home') guarded('home', () => nameHome.frameDemo(dt));
   if (screen === 'build') guarded('build', () => builder.render());
   if (screen === 'arena') guarded('arena', () => arena.frame(dt, t));
   if (screen === 'challenge') guarded('challenge', () => chUI.frame(dt));
   if (screen === 'race') guarded('race', () => raceUI.frame(dt));
-  if (screen === 'name') guarded('name', () => nameUI.frame(dt));
   if (screen === 'lab' && lab.run) guarded('lab', () => labFrame(dt, t));
 }
 function labFrame(dt, t) {
+  if (lab.birth) cpBirthTick(dt);
   theater.update(dt);
   theater.render();
-  brainView.render(theater.main ? theater.main.brain.acts : null, theater.knock, t / 1000);
   $('#th-bar').style.width = `${theater.progress() * 100}%`;
-  if (brainView.sel) drawSpark();
-  if (lab.tab === 'gait') gait.render(theater);
+  if (cp.details) {
+    brainView.render(theater.main ? theater.main.brain.acts : null, theater.knock, t / 1000);
+    if (brainView.sel) drawSpark();
+    if (lab.tab === 'gait') gait.render(theater);
+  }
   slowT += dt;
   if (slowT > 0.25) {
     slowT = 0;
     updateStats();
+    cpRenderStats();
     updateLatestBtn();
+    // 進化中に「いちばん」が変わったら、2.5 秒以上たっていれば新しい走りに (古い世代の走りを最後まで待たせない)
+    if (lab.view === 'best' && lab.bestNew && !lab.birth && performance.now() - (lab.bestPlayedAt || 0) > 2500) cpPlayBest();
+    if (!cp.details) return;
     if (lab.tab === 'timeline' && (lab.dirty.timeline || timeline.hoverX != null)) { timeline.render(); lab.dirty.timeline = false; }
     if (lab.tab === 'clades' && lab.dirty.clades) { lab.run.champClade = lab.shown ? lab.shown.clade : null; cladeChart.render(); lab.dirty.clades = false; }
     if (lab.tab === 'journal' && lab.dirty.journal) { renderJournal(); lab.dirty.journal = false; }
@@ -993,6 +1332,7 @@ function showHelp() {
       <li><b>🧬 名前を打つ</b> — ホームで名前を打つと、その名前から体が生まれ、その場で進化して歩き出します。同じ名前なら、だれの端末でも同じ生き物。生まれた生き物はマイ生物に入ります。</li>
       <li><b>体を自分で設計する</b> (名前を打って「✏ 体を自分で設計する」) — ノード(●)を置き、<span class="bone">骨</span>(硬い棒)と<span class="muscle">筋肉</span>(伸び縮みする)でつなぐ。左右対称モードで簡単に。<b>🎲 おまかせ</b>なら押すたびにちがう体をつくってくれます。</li>
       <li><b>進化スタート</b> — 裏側で何十体もの個体が同時に試され、良い脳を持つ個体の子孫が残っていきます。</li>
+      <li><b>生き物のページ</b> — どの生き物も同じページ。<b>▶ 育てる</b>・<b>🏁 勝負</b>・<b>📤 シェア</b>・<b>✏ 改造</b>。下の観察の道具 (劇場の切り替え・脳・グラフ・物語・環境) は <b>🔬 くわしく見る</b> の中です。</li>
       <li><b>劇場で観察</b> — 各世代のチャンピオンを完全に再現して再生。うっすら見えるのは同世代のライバル(ゴースト)。</li>
       <li><b>脳を読む</b> — 左が感覚、右が筋肉。ニューロンや体の筋肉をタップすると、どこがつながっているか光ります。<b>🔪ノックアウト</b>で脳の一部を止める「手術」実験も。</li>
       <li><b>変異モード</b> — 親から子へ、どのシナプスが変わったかがピンクで見えます。</li>
@@ -1002,11 +1342,12 @@ function showHelp() {
       <li><b>🏃 かけっこ</b> — 育てた生物 (好きな世代) や道場の師範を最大6体並べて走らせます。過去の自分とも競えます。「共通の地形」か、それぞれが進化した「故郷」で。</li>
       <li><b>🌐 オンライン</b> — 生物を公開すると、だれでも一緒に走れます。記録は見る人の端末で走らせ直して測るので、ごまかしようがありません。</li>
     </ol>
-    <p class="dim">進化は自動保存されます (25世代ごと・画面を離れた時)。ホームから書き出したファイルは、他の端末で読み込めます。言語は ⚙ 設定 で切り替えられます。</p>`, `
+    <p class="dim">進化は自動保存されます (25世代ごと・止めた時・画面を離れた時)。ホームから書き出したファイルは、他の端末で読み込めます。言語は ⚙ 設定 で切り替えられます。</p>`, `
     <ol class="help">
       <li><b>🧬 Type a name</b> — on the home screen, type a name: a body grows from it and evolution teaches it to walk, right there. Same name, same creature on anyone's phone. Your creature lands in My creatures.</li>
       <li><b>Or design the body yourself</b> (type a name, then “✏ Design the body yourself”) — place nodes (●) and connect them with <span class="bone">bones</span> (stiff rods) and <span class="muscle">muscles</span> (they stretch and contract). Mirror mode makes it easy. <b>🎲 Random</b> gives you a new body every tap.</li>
       <li><b>Start evolving</b> — dozens of individuals are tested at once in the background, and the ones with better brains leave offspring.</li>
+      <li><b>The creature page</b> — every creature gets the same page: <b>▶ Evolve more</b>, <b>🏁 Race</b>, <b>📤 Share</b>, <b>✏ Edit body</b>. The observation tools below (theater views, brain, charts, story, world) live under <b>🔬 Look closer</b>.</li>
       <li><b>Watch in the theater</b> — each generation's champion is replayed exactly. The faint shapes are its rivals from the same generation (ghosts).</li>
       <li><b>Read the brain</b> — senses on the left, muscles on the right. Tap a neuron or a muscle on the body to light up what connects to it. Try <b>🔪 Knock out</b> to switch part of the brain off — brain surgery!</li>
       <li><b>Mutation mode</b> — shows in pink which synapses changed from parent to child.</li>
@@ -1016,7 +1357,7 @@ function showHelp() {
       <li><b>🏃 Race</b> — line up to 6 creatures: your own (any generation) or the dojo masters. You can even race your past selves. Run on a shared terrain or each on its own home turf.</li>
       <li><b>🌐 Online</b> — publish a creature and anyone can race it. Records are re-run on each viewer's device, so nobody can cheat.</li>
     </ol>
-    <p class="dim">Evolution saves automatically (every 25 generations and when you leave). Files exported from the home screen can be imported on other devices. Switch the language in ⚙ Settings.</p>`));
+    <p class="dim">Evolution saves automatically (every 25 generations, when you pause, and when you leave). Files exported from the home screen can be imported on other devices. Switch the language in ⚙ Settings.</p>`));
 }
 
 // 設定: いまは言語だけ (切り替えると読み込み直す)
@@ -1062,6 +1403,7 @@ const lobby = new Lobby({
 /** 進化を止めて保存する (ラボの外で一時停止しているものも) */
 function closeLabWorker() {
   if (lab.worker) { if (lab.run) saveCurrent(true); lab.worker.terminate(); lab.worker = null; }
+  lab.birth = null; lab.replaying = null;
 }
 const chUI = new ChallengeUI({
   home: () => { closeLabWorker(); show('home'); },
@@ -1073,7 +1415,7 @@ const chUI = new ChallengeUI({
   },
   resume: id => {
     if (lab.worker && lab.run && lab.run.id === id) { show('lab'); setMode(lab.resumeMode || 'fast'); return; }
-    closeLabWorker(); resumeRun(id);
+    closeLabWorker(); resumeRun(id, { run: true });
   },
   backToLab: () => { if (lab.worker && lab.run) { show('lab'); setMode(lab.resumeMode || 'fast'); } else show('home'); },
 });
@@ -1093,7 +1435,7 @@ const raceUI = new RaceUI({
   },
   resume: id => {
     if (lab.worker && lab.run && lab.run.id === id) { show('lab'); setMode(lab.resumeMode || 'fast'); return; }
-    closeLabWorker(); resumeRun(id);
+    closeLabWorker(); resumeRun(id, { run: true });
   },
   backToLab: () => { if (lab.worker && lab.run) { show('lab'); setMode(lab.resumeMode || 'fast'); } else show('home'); },
 });
@@ -1102,13 +1444,10 @@ function openRace(q, opts = {}) { closeLabWorker(); raceUI.open(q, opts); show('
 // ════════════════════════════════════════════════════════════
 //  🧬 名前の生き物 (?name=… / softevo.app の入口)
 // ════════════════════════════════════════════════════════════
-const nameUI = new NameUI({
-  home: (o = {}) => goHome(o),
+const nameHome = new NameHome({
   openName: o => openName(o),
   openChallenge: id => openChallenge(id),
   openRace: id => openRace(id),
-  edit: (bp, name) => openBuilder(bp, name),
-  save: d => store.saveRun(d, metaOf(d)),
 });
 /** ホームへ (o: { focus: 名前の欄へ, err: 名前のことわり, prefill: 名前の欄に入れる文字 }) */
 function goHome(o = {}) {
@@ -1121,7 +1460,7 @@ function goHome(o = {}) {
 }
 /** ホームの入口: 名前を打って「生まれさせる」か「自分で設計する」 */
 function homeGrow() {
-  const v = nameUI.validate($('#home-name-input').value);
+  const v = validateName($('#home-name-input').value);
   if (v.err) { $('#home-name-err').textContent = v.err; return; }
   openName({ name: v.name });
 }
@@ -1130,7 +1469,19 @@ function homeDesign() {
   if (!name) { $('#home-name-err').textContent = tr('まず名前を打ってね (🎲 でランダムな名前)。その名前の体を自分で設計します', 'Type a name first (or 🎲). Then you design the body for it'); $('#home-name-input').focus(); return; }
   openBuilder(null, name);
 }
-function openName(opts = {}) { closeLabWorker(); show('name'); nameUI.open(opts); }
+/** 名前の生き物: マイ生物にあればその続き (止まったまま)、なければ生まれるところから */
+function openName(opts = {}) {
+  closeLabWorker();
+  const v = validateName(opts.name);
+  if (v.err) { goHome({ err: v.err, prefill: opts.name || '' }); return; }
+  const saved = findSavedName(v.c.key);
+  if (saved) { startLab(deserialize(saved), true, { paused: true }); return; }
+  const c = v.c, run = newRun(c.bp, c.name, NAME_SETTINGS);
+  run.seed = c.evoSeed;
+  run.fromName = { name: c.name, key: c.key, seed: c.seed, try: c.try };
+  track('m'); // どのリンクから来た人が名前の生き物をつくったか (匿名)
+  startLab(run, false, { birth: 'name' });
+}
 /** ホームの「Race Day」: 公開済みのレースを新しい順に */
 async function renderHomeRaces() {
   const box = $('#rc-list');
@@ -1153,6 +1504,7 @@ function init() {
   if (document.fonts && document.fonts.load) document.fonts.load('16px "DotGothic16"', isEn ? CANVAS_LATIN : CANVAS_CHARS).catch(() => {});
   initBuilderUI();
   initLabUI();
+  cpSetDetails(cp.details, false);
   $('#btn-arena').addEventListener('click', () => show('arena'));
   $('#btn-online').addEventListener('click', () => show('online'));
   $('#home-dice').addEventListener('click', () => { const i = $('#home-name-input'); i.value = store.randomName(); $('#home-name-err').textContent = ''; });
@@ -1178,4 +1530,4 @@ function init() {
 }
 init();
 // デバッグ用
-window.__builder = builder; window.__bv = brainView; window.__lab = lab; window.__arena = arena; window.__name = nameUI;
+window.__builder = builder; window.__bv = brainView; window.__lab = lab; window.__arena = arena; window.__cp = cp;
