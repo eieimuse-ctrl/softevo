@@ -212,6 +212,7 @@ node tools/verify-board.mjs 004 entries.json --out verified-004.json   # 保存�
 - 印はその端末に7日間残る (来た日のあとで進化・送信しても数に入る)。印がなければ `direct`。開いたあと URL から印は外す (人に送ったリンクで別の人が数えられないように)
 - 見る画面: **`stats.html`** (日ごと・印ごとの表と、置き場所ごとのコピー用リンク)
 - 印の例: `yt-ch` (YouTube チャンネルのリンク)・`ig-bio`・`ig-story`・`ig-dm`・`tt-bio`・`yt-desc`・`app` (softevo.app の転送先)
+- 置き場所ごとの短いリンク (2026-12-01〜): `ig.softevo.app` (ig-bio)・`yt.softevo.app` (yt-ch)・`tt.softevo.app` (tt-bio)・`story.softevo.app` (ig-story)・`dm.softevo.app` (ig-dm)。どれも Porkbun で `?go=today&src=印` へ転送するので、数え方は同じ。一覧は stats.html
 - `?go=today` はその日に開くもの (今日公開の Race Day があればそのレース、なければ公開中の最新の挑戦) を開く。softevo.app の転送先は `?go=today&src=app`
 - リンクのプレビュー: 題名・説明・`og:image` (og.png, 1200×630) は英語。画像は `node tools/make-og.mjs [回]` で書き出す
 
