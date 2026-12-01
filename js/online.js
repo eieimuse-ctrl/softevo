@@ -11,11 +11,13 @@
      challenges/{NNN}/entries/{端末のID} … 挑戦「Beat #NNN」のランキングの記録 (体 + 進化の種 + 世代のチャンピオン)。
                       鍵が端末のIDなので、1つの端末からは挑戦ごとに1件 (送り直すと PUT で置き換え)。
                       だれでも書けるので、数字は見る人の端末で走らせ直して決め、世代数は進化のやり直しで確かめる
+     races/{RRR}/entries/{端末のID} … Race Day #RRR への「次回エントリー」(挑戦のランキングとは別の場所)。1つの端末から1件
    ===================================================================== */
 import { brainLayout, genomeLength, validateBlueprint, OBJECTIVES } from './sim.js';
 import { b64ToF32, f32ToB64, uid } from './store.js';
 import { tr } from './i18n.js';
 import { checkEntry, ownerKey, ID_RE } from './challenge-core.js';
+import { checkRaceEntry, RACE_ID_RE } from './race-core.js';
 
 const DEFAULT_DB = 'https://softevo-leaderboard-default-rtdb.asia-southeast1.firebasedatabase.app';
 const ROOT = 'softevo9/v1';
@@ -140,7 +142,7 @@ export async function cheer(id) {
 }
 
 // ─── どのリンクから来たか (track.js / stats.html) ───
-/** 数を +1 (サーバー側で足す)。day: 'YYYY-MM-DD' (JST), src: 印, ev: 'v' 来た / 'e' 進化 / 's' 送信 / 'r' レース */
+/** 数を +1 (サーバー側で足す)。day: 'YYYY-MM-DD' (JST), src: 印, ev: 'v' 来た / 'e' 進化 / 's' 送信 / 'r' Race Day で勝負 / 'n' 次回エントリー */
 export async function countVisit(day, src, ev) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^[a-z0-9][a-z0-9-]{0,23}$/.test(src) || !/^[a-z]$/.test(ev)) return;
   await req(`visits/${day}`, { method: 'PATCH', body: { [`${src}/${ev}`]: inc(1) } });
@@ -154,7 +156,7 @@ export async function fetchVisits(days = 31) {
     for (const [src, c] of Object.entries(bySrc)) {
       if (!/^[a-z0-9][a-z0-9-]{0,23}$/.test(src) || !c || typeof c !== 'object') continue;
       const n = k => (Number.isFinite(c[k]) && c[k] >= 0 ? Math.floor(c[k]) : 0);
-      (out[day] ||= {})[src] = { v: n('v'), e: n('e'), s: n('s'), r: n('r') };
+      (out[day] ||= {})[src] = { v: n('v'), e: n('e'), s: n('s'), r: n('r'), n: n('n') };
     }
   }
   return out;
@@ -192,4 +194,34 @@ export async function putEntry(chId, body) {
 export async function deleteEntry(chId, key) {
   if (!ID_RE.test(chId) || typeof key !== 'string' || !/^[-A-Za-z0-9_]{1,40}$/.test(key)) throw new OnlineError('http', 'bad id');
   await req(`challenges/${chId}/entries/${key}`, { method: 'DELETE' });
+}
+
+// ─── Race Day の次回エントリー (races/{RRR}/entries/{端末のID}) ───
+const keyOK = key => typeof key === 'string' && /^[-A-Za-z0-9_]{1,40}$/.test(key);
+/** レース RRR へのエントリーを取得して検証する。だめなものは黙って捨てる */
+export async function fetchRaceEntries(raceId, settings) {
+  if (!RACE_ID_RE.test(raceId)) throw new OnlineError('http', 'bad id');
+  const raw = await req(`races/${raceId}/entries`, { query: latest(300) });
+  const out = [];
+  for (const [id, x] of Object.entries(raw || {})) { const e = checkRaceEntry(raceId, id, x, settings); if (e) out.push(e); }
+  return out;
+}
+/** この端末のエントリー (検証した形)。なければ null */
+export async function fetchMyRaceEntry(raceId, settings) {
+  const key = myEntryKey();
+  if (!RACE_ID_RE.test(raceId) || !key) return null;
+  const x = await req(`races/${raceId}/entries/${key}`);
+  return x ? checkRaceEntry(raceId, key, x, settings) : null;
+}
+/** エントリーする / 置き換える (いつも端末のIDの鍵へ PUT。何度送っても1件) */
+export async function putRaceEntry(raceId, body) {
+  const key = myEntryKey();
+  if (!RACE_ID_RE.test(raceId) || !key) throw new OnlineError('http', 'bad id');
+  await req(`races/${raceId}/entries/${key}`, { method: 'PUT', body: entryBody(body) });
+  return key;
+}
+/** エントリーを取り消す (画面からは自分のものにしか出さない) */
+export async function deleteRaceEntry(raceId, key) {
+  if (!RACE_ID_RE.test(raceId) || !keyOK(key)) throw new OnlineError('http', 'bad id');
+  await req(`races/${raceId}/entries/${key}`, { method: 'DELETE' });
 }

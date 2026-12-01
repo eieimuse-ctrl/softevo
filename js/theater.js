@@ -266,7 +266,7 @@ export class Theater {
         drawCreature(ctx, o, { ghost: o.lane.hue ?? 200, alpha: 0.22, eyes: false });
         ctx.restore();
       }
-      drawCreature(ctx, u, {});
+      drawCreature(ctx, u, l.tint != null ? { tint: l.tint } : {}); // Race Day: 節点の輪をレーンの色に (動画と同じ)
       ctx.restore();
       // 札: 左上に小さく。箱で塗らずに縁取りの文字で (後ろが透けて見える)。幅はレーンの半分まで
       const rank = l.rank || (bodies.length > 1 ? rankLabel(order.indexOf(u) + 1) : '');

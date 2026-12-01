@@ -1,11 +1,11 @@
 // SoftEvo — Service Worker (ネットワーク優先 / オフライン時はキャッシュ)
-const CACHE = 'softevo-v7';
+const CACHE = 'softevo-v8';
 const ASSETS = [
   './', './index.html', './style.css', './manifest.json', './fonts/dotgothic16.css',
   './js/app.js', './js/sim.js', './js/evo.js', './js/worker.js', './js/builder.js',
   './js/theater.js', './js/brainview.js', './js/charts.js', './js/world.js', './js/store.js', './js/ui.js',
   './js/arena.js', './js/dojo.js', './js/online.js', './js/lobby.js', './js/randbody.js', './js/i18n.js',
-  './js/challenge.js', './js/challenge-core.js', './js/verify-worker.js', './js/track.js',
+  './js/challenge.js', './js/challenge-core.js', './js/verify-worker.js', './js/track.js', './js/race.js', './js/race-core.js',
   './icons/icon-192.png', './icons/icon-512.png',
 ];
 self.addEventListener('install', e => {

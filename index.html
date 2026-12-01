@@ -51,6 +51,11 @@
       <button id="btn-settings" class="btn ghost" data-en="⚙ Settings">⚙ 設定</button>
     </div>
   </header>
+  <section class="home-list hidden" id="home-race">
+    <h2 data-en="🏁 Race Day">🏁 Race Day</h2>
+    <p class="ch-home-note" data-en="The races from the videos, run live in your browser. Build a racer, beat the lineup, and enter the next Race Day.">動画のレースが、そのままここで走ります。レーサーをつくって顔ぶれに勝ち、次の Race Day にエントリーしよう。</p>
+    <div id="rc-list" class="ch-grid"></div>
+  </section>
   <section class="home-list hidden" id="home-ch">
     <h2 data-en="🏁 Challenges">🏁 挑戦</h2>
     <p class="ch-home-note" data-en="Beat the creatures from the videos. Same flag, same 12 seconds — remix their body or design your own.">動画の生物に勝てるか。同じ旗・同じ12秒で、その体を改造するか、自分で設計して挑もう。</p>
@@ -275,6 +280,22 @@
       <div id="ch-board" class="ch-board"></div>
       <div id="ch-note" class="panel-note"></div>
     </section>
+  </main>
+</div>
+<div id="screen-race" class="screen">
+  <header class="lab-top ch-top">
+    <button id="rc-home" class="icon-btn" title="ホームへ" data-en-title="Home">←</button>
+    <div class="lab-title"><span id="rc-title">🏁 Race Day</span><small id="rc-sub"></small></div>
+    <button id="rc-back-lab" class="btn ghost small hidden" data-en="↩ Evolution">↩ 進化へ</button>
+    <button id="rc-refresh" class="icon-btn" title="エントリーを更新" data-en-title="Refresh the entries">↻</button>
+  </header>
+  <main class="ch-body rc-body">
+    <section class="panel ch-stage-panel rc-stage-panel" id="rc-stage">
+      <div class="th-stage"><canvas id="rc-canvas"></canvas><div id="rc-banner" class="ch-banner hidden"></div></div>
+      <div id="rc-controls" class="ch-controls"></div>
+    </section>
+    <section id="rc-info" class="ch-info"></section>
+    <div id="rc-entries" class="rc-entries"></div>
   </main>
 </div>
 <div id="toast" role="status"></div>

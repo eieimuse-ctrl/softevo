@@ -473,9 +473,31 @@ body.ch-run .lab-grid { height: calc(100dvh - var(--top-h) - 24px - 48px - env(s
 .ch-board-panel .panel-note p { margin: 0 0 4px; }
 .ch-send-note { font-size: 12px; line-height: 1.6; }
 
+/* Race Day */
+.rc-body { grid-template-areas: "stage board" "info board"; }
+.rc-stage-panel { height: min(62vh, 560px); min-height: 320px; }
+.rc-entries { grid-area: board; min-width: 0; }
+.rc-result { gap: 6px; }
+.rc-lineup { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.rc-row { display: grid; grid-template-columns: 38px 12px 56px minmax(0, 1fr) auto; align-items: center; column-gap: 8px; padding: 3px 4px; background: var(--n1); }
+.rc-row.win { background: var(--g0); }
+.rc-place { color: var(--n7); font-size: 13px; text-align: right; }
+.rc-row.win .rc-place, .rc-row.win .rc-time { color: var(--gold); }
+.rc-chip { display: inline-block; width: 12px; height: 12px; outline: 2px solid var(--ink); }
+.rc-thumb { width: 56px; height: 34px; background: var(--screen); }
+.rc-name { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.rc-name b { font-size: 13px; font-weight: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+.rc-name small { font-size: 11px; color: var(--n5); }
+.rc-time { font-size: 14px; color: var(--text); white-space: nowrap; }
+.rc-card { border-color: var(--g1); }
+.rc-card-head { height: 40px; display: flex; align-items: center; justify-content: center; font-size: 22px; background: repeating-linear-gradient(90deg, var(--ink) 0 10px, var(--n2) 10px 20px); border-bottom: 2px solid var(--line); margin-bottom: 4px; }
+.rc-card-chips { display: flex; gap: 5px; padding: 2px 10px 0; }
+
 @media (max-width: 900px) {
   .ch-body { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "info" "board"; }
   .ch-stage-panel { height: 40vh; min-height: 240px; }
+  .rc-body { grid-template-areas: "stage" "info" "board"; }
+  .rc-stage-panel { height: 58vh; min-height: 320px; }
   body.ch-run .lab-grid { height: auto; }
 }
 @media (max-width: 600px) {

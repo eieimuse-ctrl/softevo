@@ -16,6 +16,7 @@
 ├─ fonts/          DotGothic16 (SIL OFL 1.1、必要な文字の分だけ読み込まれる)
 ├─ softevo9/       旧URLからの転送
 ├─ challenges/     🏁 挑戦のデータ (index.json + epNNN.json。evolab-assets の reel/make-challenge.mjs が書き出す)
+├─ races/          🏁 Race Day のデータ (index.json + raceRRR.json。evolab-assets の reel/race/make-race.mjs が書き出す)
 ├─ tools/          verify-board.mjs: 挑戦のランキングを手元で全部確かめる / make-og.mjs: プレビュー画像
 ├─ stats.html      どのリンクから何人来たか (オーナー用)
 └─ js/
@@ -34,6 +35,8 @@
    ├─ challenge-core.js  挑戦のきまり・記録の検証・順位 (画面 / Worker / Node で共有)
    ├─ verify-worker.js   記録の世代数を、進化のやり直しで確かめる Worker
    ├─ track.js      どのリンクから来たかを数える (?src=)
+   ├─ race.js       🏁 Race Day の画面 (動画のレース・レーサーで勝負・次回エントリー)
+   ├─ race-core.js  Race Day のきまり・エントリーの検証 (画面 / Node で共有)
    ├─ brainview.js  脳の可視化
    ├─ charts.js     推移グラフ / 歩容図 / ミュラー図
    ├─ world.js      世界と生物の描画 (ドット絵)
@@ -169,23 +172,47 @@ node tools/verify-board.mjs 004 entries.json --out verified-004.json   # 保存�
   "v1": {
     "creatures": { ".write": true },
     "stats": { ".write": true },
+    "visits": { ".write": true },
     "challenges": { "$ch": { "entries": { "$e": {
       ".write": true,
       ".validate": "newData.hasChildren(['ch', 'bp', 'seed', 'best', 'ownerId']) && newData.child('ch').val() === $ch && newData.child('ownerId').val() === $e"
+    } } } },
+    "races": { "$r": { "entries": { "$e": {
+      ".write": true,
+      ".validate": "newData.hasChildren(['race', 'bp', 'seed', 'best', 'ownerId']) && newData.child('race').val() === $r && newData.child('ownerId').val() === $e"
     } } } }
   }
 }
 ```
 
+## 🏁 Race Day (?race=001)
+
+動画のレース (これまでの回のチャンピオンが同じ距離を同時に走る) が、そのままゲームで走ります。物理が決定論的なので、ゲームで走らせると動画とまったく同じレースになります。
+
+- **リンク**: `?race=001` (`?race=1` でも可) でそのレースの画面が開き、顔ぶれが走り出す。`?race=latest` は公開中のいちばん新しいレース
+- **`?go=today`** (softevo.app の転送先): 今日 (日本時間) 公開の Race Day があればそのレース、なければ公開中の最新の挑戦
+- **画面**: 動画のレース (レーンで同時に走る。結果はこの端末で走らせ直した数字) → 「レーサーを設計する」「勝者を改造」「おまかせ」→ 進化 → 顔ぶれと並べて勝負 (自分のレーンはピンク) → 次の Race Day にエントリー
+- **きまり**: 距離・12秒・平地・重力・摩擦・進化の設定 (1世代48体など) は動画と同じ。体は 2m × 2m の中。記録は第600世代まで (挑戦と同じ)
+- **次回エントリー**: ゴールできるレーサーを、次の Race Day (`race.next`) の候補として送る。**1つの端末から1体** (鍵 = 端末のID に PUT。送り直すと置き換え、同じなら書かない)。一覧の自分の行の「🗑 取り消す」で消せる。SNS とユーザー名は任意 (挑戦と同じ決まり)
+- 次のレースの顔ぶれは、動画づくり (evolab-assets の `reel/race/make-race.mjs`) が、これまでのチャンピオンとエントリーから接戦になる組み合わせをシミュレーションで選ぶ。選ぶ前に、エントリーは体 + 種から進化をやり直して脳が一致するか確かめる (一致しないものは使わない)
+- 挑戦 (Beat #NNN) のランキングとは**別のデータ**。レーサーはマイ生物に「🏁 Race Day #1」の札で並び、挑戦の「あなたの挑戦」には出ない
+
+| もの | 場所 |
+|---|---|
+| レースの一覧・各レース | `races/index.json` / `races/raceRRR.json` (evolab-assets の `node reel/race/make-race.mjs --race N --ep NNN --publish <softevo>` が書く。顔ぶれの体・脳・距離・公開時刻・次のレースの番号) |
+| 公開時刻 | 各ファイルの `release` (動画の公開に合わせて 10:00 JST)。それまではゲームに出ない |
+| 次回エントリー | Firebase `softevo9/v1/races/{次のレースの番号}/entries/{端末のID}` (挑戦の `challenges/` とは別の場所。上のオンラインのルールで読み書きできる) |
+| 数 | `stats.html` の「勝負」(`r`: 顔ぶれと勝負した) と「エントリー」(`n`) |
+
 ## 📊 どのリンクから来たか (到達数)
 
-リンクに `?src=印` を付けると、印ごとに「来た人・進化を始めた人・ランキングに送った人」を数えます (`js/track.js`)。
+リンクに `?src=印` を付けると、印ごとに「来た人・進化を始めた人・ランキングに送った人・Race Day で勝負した人・次回エントリーした人」を数えます (`js/track.js`)。
 
-- 数える場所: Firebase `softevo9/v1/visits/{日付 (JST)}/{印}/{v|e|s}` (サーバー側で +1)。匿名で、同じ端末・同じ日・同じ印・同じ種類は1回だけ
+- 数える場所: Firebase `softevo9/v1/visits/{日付 (JST)}/{印}/{v|e|s|r|n}` (サーバー側で +1)。匿名で、同じ端末・同じ日・同じ印・同じ種類は1回だけ
 - 印はその端末に7日間残る (来た日のあとで進化・送信しても数に入る)。印がなければ `direct`。開いたあと URL から印は外す (人に送ったリンクで別の人が数えられないように)
 - 見る画面: **`stats.html`** (日ごと・印ごとの表と、置き場所ごとのコピー用リンク)
 - 印の例: `yt-ch` (YouTube チャンネルのリンク)・`ig-bio`・`ig-story`・`ig-dm`・`tt-bio`・`yt-desc`・`app` (softevo.app の転送先)
-- `?go=today` はその日に開くもの (いまは公開中の最新の挑戦。Race Day が始まったらレース) を開く。softevo.app の転送先は `?go=today&src=app`
+- `?go=today` はその日に開くもの (今日公開の Race Day があればそのレース、なければ公開中の最新の挑戦) を開く。softevo.app の転送先は `?go=today&src=app`
 - リンクのプレビュー: 題名・説明・`og:image` (og.png, 1200×630) は英語。画像は `node tools/make-og.mjs [回]` で書き出す
 
 ## 物理エンジンについて

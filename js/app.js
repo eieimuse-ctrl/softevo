@@ -17,6 +17,7 @@ import * as store from './store.js';
 import { $, $$, el, toast, confirmDialog, infoDialog, askText, fitCanvas, clamp, muscleColor, PAL } from './ui.js';
 import { tr, isEn, LANG, setLang, applyStaticText, genLabel } from './i18n.js';
 import { ChallengeUI, loadIndex, isOpen, challengeCard, attemptsOf } from './challenge.js';
+import { RaceUI, loadRaceIndex, isOpen as raceIsOpen, raceCard, todayRace } from './race.js';
 import { sizeError, RULES, fasterThan } from './challenge-core.js';
 import { initTrack, track } from './track.js';
 
@@ -26,6 +27,7 @@ import { initTrack, track } from './track.js';
 let screen = 'home';
 function show(name) {
   if (screen === 'challenge' && name !== 'challenge') chUI.leave();
+  if (screen === 'race' && name !== 'race') raceUI.leave();
   screen = name;
   $$('.screen').forEach(s => s.classList.toggle('active', s.id === `screen-${name}`));
   document.body.dataset.screen = name;
@@ -34,12 +36,14 @@ function show(name) {
   if (name === 'arena') arena.enter();
   if (name === 'online') lobby.enter();
   if (name === 'challenge') chUI.enter();
+  if (name === 'race') raceUI.enter();
 }
 
 // ════════════════════════════════════════════════════════════
 //  ホーム
 // ════════════════════════════════════════════════════════════
 function renderHome() {
+  renderHomeRaces();
   renderHomeChallenges();
   const list = $('#run-list');
   list.innerHTML = '';
@@ -51,6 +55,7 @@ function renderHome() {
       cv,
       el('div', { class: 'run-info' },
         el('h3', {}, meta.name),
+        meta.race ? el('p', { class: 'run-ch' }, `🏁 Race Day #${+meta.race}${meta.chBest ? ` · ${meta.chBest.cross != null ? `${meta.chBest.cross.toFixed(2)} s` : `${(Math.max(0, meta.chBest.dist) / 100).toFixed(1)} m`}` : ''}`) : null,
         meta.ch ? el('p', { class: 'run-ch' }, `🏁 #${meta.ch}${meta.chBest ? ` · ${meta.chBest.cross != null ? `${meta.chBest.cross.toFixed(2)} s` : `${(Math.max(0, meta.chBest.dist) / 100).toFixed(1)} m`}` : ''}`) : null,
         el('p', {}, `${genLabel(meta.gen)} · ${TERRAINS[meta.terrain]?.icon || ''} ${OBJECTIVES[meta.objective]?.name || ''}`),
         el('p', { class: 'run-best' }, meta.best != null ? `🏆 ${formatFitness(meta.best, meta.objective)}` : '—'),
@@ -71,7 +76,7 @@ function renderHome() {
 function editFrom(id) {
   const d = store.loadRun(id);
   if (!d) return toast(tr('読み込めませんでした', "Couldn't load it"));
-  openBuilder(d.blueprint, d.name + tr('・改', ' II'), d.settings, d.challenge ? chCtx(d.challenge.id, d.challenge.goal, d.settings) : null);
+  openBuilder(d.blueprint, d.name + tr('・改', ' II'), d.settings, d.challenge ? chCtx(d.challenge.id, d.challenge.goal, d.settings, d.challenge.kind) : null);
 }
 
 /** ホームの「挑戦」: 公開済みの回を新しい順に。自分が勝った回には印 */
@@ -111,8 +116,11 @@ async function importRun() {
 //  設計画面
 // ════════════════════════════════════════════════════════════
 let buildSettings = { ...DEFAULT_SETTINGS };
-let buildCh = null; // 挑戦の設計なら { id, goal, settings } (設定は動画と同じに固定)
-const chCtx = (id, goal, settings) => ({ id, goal, settings: { ...settings } });
+let buildCh = null; // 挑戦の設計なら { id, goal, settings } (設定は動画と同じに固定)。Race Day のレーサーは kind: 'race' (id はレースの番号、goal は距離)
+const chCtx = (id, goal, settings, kind = null) => ({ id, goal, settings: { ...settings }, ...(kind ? { kind } : {}) });
+const isRace = c => !!(c && c.kind === 'race');
+/** 挑戦・レースの呼び名 (日記・バーの文字) */
+const ctxName = c => (isRace(c) ? `Race Day #${+c.id}` : `#${c.id}`);
 const builder = new Builder($('#build-canvas'), {
   onChange: bp => updateBuildInfo(bp),
   onHint: (msg, warn) => setHint(msg, warn),
@@ -135,7 +143,8 @@ function updateBuildInfo(bp) {
   const s = blueprintStats(bp);
   let err = validateBlueprint(bp);
   const big = buildCh && !err ? sizeError(bp) : null;
-  if (big) err = tr(`挑戦の体は 2m×2m まで (いまは 幅${Math.round(big.w)}cm × 高さ${Math.round(big.h)}cm)`, `Challenge bodies must fit in 2 m × 2 m (now ${Math.round(big.w)} × ${Math.round(big.h)} cm)`);
+  if (big) err = isRace(buildCh) ? tr(`レーサーの体は 2m×2m まで (いまは 幅${Math.round(big.w)}cm × 高さ${Math.round(big.h)}cm)`, `Racer bodies must fit in 2 m × 2 m (now ${Math.round(big.w)} × ${Math.round(big.h)} cm)`)
+    : tr(`挑戦の体は 2m×2m まで (いまは 幅${Math.round(big.w)}cm × 高さ${Math.round(big.h)}cm)`, `Challenge bodies must fit in 2 m × 2 m (now ${Math.round(big.w)} × ${Math.round(big.h)} cm)`);
   const L = brainLayout(bp, buildSettings);
   $('#build-stats').innerHTML = `<span>● ${s.nodes}</span><span class="bone">━ ${s.bones}</span><span class="muscle">〰 ${s.muscles}</span>` +
     (s.muscles ? `<span class="brainsz" title="${tr('脳の大きさ', 'Brain size')}">🧠 ${L.sizes.join('→')}</span>` : '');
@@ -151,7 +160,9 @@ function openBuilder(bp, name, settings, ch = null) {
   $('#build-settings').classList.toggle('hidden', !!ch);
   const banner = $('#build-ch');
   banner.classList.toggle('hidden', !ch);
-  if (ch) banner.textContent = tr(`🏁 #${ch.id} に挑戦: 旗 ${ch.goal} m・12秒・進化の設定は動画と同じ・体は 2m×2m まで`, `🏁 Challenge #${ch.id}: ${ch.goal} m flag · 12 s · same evolution settings as the video · body up to 2 m × 2 m`);
+  if (ch) banner.textContent = isRace(ch)
+    ? tr(`🏁 Race Day #${+ch.id} のレーサー: ${ch.goal} m・12秒・平地・進化の設定は動画と同じ・体は 2m×2m まで`, `🏁 Racer for Race Day #${+ch.id}: ${ch.goal} m · 12 s · flat · same evolution settings as the videos · body up to 2 m × 2 m`)
+    : tr(`🏁 #${ch.id} に挑戦: 旗 ${ch.goal} m・12秒・進化の設定は動画と同じ・体は 2m×2m まで`, `🏁 Challenge #${ch.id}: ${ch.goal} m flag · 12 s · same evolution settings as the video · body up to 2 m × 2 m`);
   if (!OBJECTIVES[buildSettings.objective]) Object.assign(buildSettings, { objective: DEFAULT_SETTINGS.objective, terrain: DEFAULT_SETTINGS.terrain });
   $('#creature-name').value = name || store.randomName();
   builder.undoStack = []; builder.redoStack = [];
@@ -213,7 +224,7 @@ function initBuilderUI() {
     if (buildCh && sizeError(builder.bp)) return setHint($('#build-error').textContent, true);
     const run = newRun(cloneBlueprint(builder.bp), name, buildSettings);
     // 挑戦: 進化の種を記録しておく (blueprint + 種 で、あとから同じ進化をやり直して記録を確かめられる)
-    if (buildCh) run.challenge = { id: buildCh.id, goal: buildCh.goal, seed: (Math.random() * 2 ** 31) | 0, best: null, first: null };
+    if (buildCh) run.challenge = { ...(isRace(buildCh) ? { kind: 'race' } : {}), id: buildCh.id, goal: buildCh.goal, seed: (Math.random() * 2 ** 31) | 0, best: null, first: null };
     startLab(run);
   });
   const pr = $('#presets');
@@ -249,7 +260,8 @@ const recMeta = r => r && { gen: r.gen, cross: r.cross, dist: r.dist };
 function metaOf(d) {
   const c = d.challenge;
   return { id: d.id, name: d.name, gen: d.gen ?? 0, best: d.best ? d.best.fitness : null, terrain: d.settings.terrain, objective: d.settings.objective,
-    ch: c ? c.id : null, chBest: c ? recMeta(c.best) : null, chFirst: c ? recMeta(c.first) : null };
+    ch: c && !isRace(c) ? c.id : null, race: isRace(c) ? c.id : null, // Race Day のレーサーは挑戦の一覧に混ぜない
+    chBest: c ? recMeta(c.best) : null, chFirst: c ? recMeta(c.first) : null };
 }
 
 function serialize(run) {
@@ -274,7 +286,7 @@ function serialize(run) {
     genomes,
     best: run.best ? { gen: run.best.gen, fitness: run.best.fitness, dist: run.best.dist, g: store.f32ToB64(run.best.g) } : null,
     lastRecordGait: run.lastRecordGait, flags: run.flags,
-    challenge: run.challenge ? { id: run.challenge.id, goal: run.challenge.goal, seed: run.challenge.seed, best: packRec(run.challenge.best), first: packRec(run.challenge.first) } : null,
+    challenge: run.challenge ? { ...(isRace(run.challenge) ? { kind: 'race' } : {}), id: run.challenge.id, goal: run.challenge.goal, seed: run.challenge.seed, best: packRec(run.challenge.best), first: packRec(run.challenge.first) } : null,
   };
 }
 
@@ -293,7 +305,7 @@ function deserialize(d) {
     if (e) { e.g = store.b64ToF32(gm.g); e.pg = gm.pg ? store.b64ToF32(gm.pg) : null; e.dist = gm.dist; if (gm.env) e.env = gm.env; }
   }
   if (d.best) run.best = { gen: d.best.gen, fitness: d.best.fitness, dist: d.best.dist, g: store.b64ToF32(d.best.g) };
-  if (d.challenge) run.challenge = { id: d.challenge.id, goal: d.challenge.goal, seed: d.challenge.seed, best: unpackRec(d.challenge.best), first: unpackRec(d.challenge.first) };
+  if (d.challenge) run.challenge = { ...(isRace(d.challenge) ? { kind: 'race' } : {}), id: d.challenge.id, goal: d.challenge.goal, seed: d.challenge.seed, best: unpackRec(d.challenge.best), first: unpackRec(d.challenge.first) };
   return run;
 }
 
@@ -483,7 +495,8 @@ function trackChallenge(run, s) {
   if (s.gen > RULES.maxGen) { // 記録に数えるのはここまで (進化はそのまま続けて見られる)
     if (!c.capped) {
       c.capped = true;
-      addJournal(s.gen, '🔒', [`挑戦の記録は第${RULES.maxGen}世代までで確定 (ここからの進化は記録に入らない)`, `Challenge record is final at gen ${RULES.maxGen} (evolution from here doesn't count)`], true, 'cap');
+      addJournal(s.gen, '🔒', isRace(c) ? [`レーサーの記録は第${RULES.maxGen}世代までで確定 (ここからの進化は記録に入らない)`, `Racer record is final at gen ${RULES.maxGen} (evolution from here doesn't count)`]
+        : [`挑戦の記録は第${RULES.maxGen}世代までで確定 (ここからの進化は記録に入らない)`, `Challenge record is final at gen ${RULES.maxGen} (evolution from here doesn't count)`], true, 'cap');
       updateChBar();
     }
     return;
@@ -497,7 +510,8 @@ function trackChallenge(run, s) {
     const target = lab.chTarget;
     const beatNow = r.cross != null && target && r.cross < target.cross && !(c.best && c.best.cross != null && c.best.cross < target.cross);
     c.best = r;
-    if (beatNow) addJournal(s.gen, '⚡', [`#${c.id} より速い！ ${r.cross.toFixed(2)} 秒 (動画は ${target.cross.toFixed(2)} 秒)`, `Faster than #${c.id}! ${r.cross.toFixed(2)} s (video: ${target.cross.toFixed(2)} s)`], true, 'beat');
+    if (beatNow) addJournal(s.gen, '⚡', isRace(c) ? [`${ctxName(c)} の勝者より速い！ ${r.cross.toFixed(2)} 秒 (勝者は ${target.cross.toFixed(2)} 秒)`, `Faster than the ${ctxName(c)} winner! ${r.cross.toFixed(2)} s (winner: ${target.cross.toFixed(2)} s)`]
+      : [`#${c.id} より速い！ ${r.cross.toFixed(2)} 秒 (動画は ${target.cross.toFixed(2)} 秒)`, `Faster than #${c.id}! ${r.cross.toFixed(2)} s (video: ${target.cross.toFixed(2)} s)`], true, 'beat');
   }
   updateChBar();
 }
@@ -507,14 +521,28 @@ function updateChBar() {
   const c = run && run.challenge;
   bar.classList.toggle('hidden', !c);
   if (!c) return;
-  const t = lab.chTarget;
-  if (!t || t.id !== c.id) {
-    lab.chTarget = { id: c.id, cross: null };
-    loadIndex().then(list => { const m = list.find(x => x.id === c.id); if (m && lab.run === run) { lab.chTarget = { id: c.id, cross: m.record.cross, gen: m.record.gen }; updateChBar(); } }).catch(() => {});
+  const t = lab.chTarget, tk = `${c.kind || 'ch'}:${c.id}`;
+  if (!t || t.key !== tk) {
+    lab.chTarget = { key: tk, id: c.id, cross: null };
+    if (isRace(c)) loadRaceIndex().then(list => { const m = list.find(x => x.id === c.id); if (m && m.winner && lab.run === run) { lab.chTarget = { key: tk, id: c.id, cross: m.winner.cross, next: m.next }; updateChBar(); } }).catch(() => {});
+    else loadIndex().then(list => { const m = list.find(x => x.id === c.id); if (m && lab.run === run) { lab.chTarget = { key: tk, id: c.id, cross: m.record.cross, gen: m.record.gen }; updateChBar(); } }).catch(() => {});
   }
   const T = lab.chTarget;
   const fmt = r => (r.cross != null ? `${r.cross.toFixed(2)} s` : `${(Math.max(0, r.dist) / 100).toFixed(1)} m`);
   bar.innerHTML = '';
+  if (isRace(c)) { // Race Day のレーサー: 勝者のタイムが目標。勝負 = 顔ぶれと並べて走る / エントリー = 次の Race Day へ
+    const nx = T.next ? +T.next : +c.id + 1;
+    bar.append(
+      el('div', { class: 'chb-text' },
+        el('b', {}, `🏁 ${ctxName(c)}`, el('span', { class: 'dim' }, T.cross != null ? tr(` · ${c.goal} m・勝者は ${T.cross.toFixed(2)} 秒`, ` · ${c.goal} m · winner ${T.cross.toFixed(2)} s`) : ` · ${c.goal} m`)),
+        el('small', {}, (c.best ? `⚡ ${fmt(c.best)} (${genLabel(c.best.gen)})` : tr('進化中…', 'Evolving…'))
+          + (c.capped ? tr(` · 🔒 第${RULES.maxGen}世代で確定`, ` · 🔒 final at gen ${RULES.maxGen}`) : ''))),
+      el('div', { class: 'chb-btns' },
+        el('button', { class: 'btn ghost small', onclick: () => goChallenge({}) }, tr('🏆 レース', '🏆 Race page')),
+        el('button', { class: 'btn ghost small', disabled: !c.best, onclick: () => goChallenge({ race: run.id }) }, tr('🏁 勝負', '🏁 Race')),
+        el('button', { class: 'btn gold small', disabled: !(c.best && c.best.cross != null), onclick: () => goChallenge({ enter: run.id }) }, tr(`📥 #${nx} に出る`, `📥 Enter #${nx}`))));
+    return;
+  }
   bar.append(
     el('div', { class: 'chb-text' },
       el('b', {}, tr(`🏁 #${c.id} に挑戦`, `🏁 Beat #${c.id}`), el('span', { class: 'dim' }, T.cross != null ? tr(` · ${c.goal} m を ${T.cross.toFixed(2)} 秒より速く`, ` · ${c.goal} m faster than ${T.cross.toFixed(2)} s`) : ` · ${c.goal} m`)),
@@ -533,6 +561,7 @@ async function goChallenge(opts) {
   await pauseLab();
   if (lab.run !== run) return;
   saveCurrent(true);
+  if (isRace(run.challenge)) { raceUI.open(run.challenge.id, { ...opts, fromLab: run.id }); show('race'); return; }
   chUI.open(run.challenge.id, { ...opts, fromLab: run.id });
   show('challenge');
 }
@@ -782,6 +811,12 @@ let envTimer = null;
 function renderEnvPane() {
   const run = lab.run, s = run.settings, pane = $('#env-pane');
   pane.innerHTML = '';
+  if (isRace(run.challenge)) {
+    pane.append(el('p', { class: 'pane-note' }, tr(
+      `🏁 ${ctxName(run.challenge)} のレーサーなので、環境と進化の設定は動画と同じに固定しています (平地・重力 ${s.gravity.toFixed(1)}G・摩擦 ${s.friction.toFixed(2)}・${s.evalSeconds}秒・${s.population}体・脳 ${run.layout.sizes.join('→')}・変異 ${Math.round(s.mutationRate * 100)}% / ${s.mutationSize})。体と進化の種から同じ進化をやり直して、記録を確かめられます。記録に数えるのは第${RULES.maxGen}世代までです。`,
+      `🏁 This is a racer for ${ctxName(run.challenge)}, so the world and the evolution settings are fixed to match the videos (flat · gravity ${s.gravity.toFixed(1)}G · friction ${s.friction.toFixed(2)} · ${s.evalSeconds} s · ${s.population} per generation · brain ${run.layout.sizes.join('→')} · mutation ${Math.round(s.mutationRate * 100)}% / ${s.mutationSize}). Anyone can redo the same evolution from your body and seed to check your record. Records count up to gen ${RULES.maxGen}.`)));
+    return;
+  }
   if (run.challenge) {
     pane.append(el('p', { class: 'pane-note' }, tr(
       `🏁 #${run.challenge.id} の挑戦なので、環境と進化の設定は動画と同じに固定しています (${TERRAINS[s.terrain] ? TERRAINS[s.terrain].name : s.terrain}・重力 ${s.gravity.toFixed(1)}G・摩擦 ${s.friction.toFixed(2)}・${s.evalSeconds}秒・${s.population}体・脳 ${run.layout.sizes.join('→')}・変異 ${Math.round(s.mutationRate * 100)}% / ${s.mutationSize})。条件を変えずに進化させるので、体と進化の種から同じ進化をやり直して記録を確かめられます。記録に数えるのは第${RULES.maxGen}世代までです。`,
@@ -875,7 +910,7 @@ function initLabUI() {
   });
   document.addEventListener('click', () => $('#lab-menu-pop').classList.add('hidden'));
   $('#m-export').addEventListener('click', () => { saveCurrent(true); exportRun(lab.run.id); });
-  $('#m-edit').addEventListener('click', () => { const r = lab.run; openBuilder(r.blueprint, r.name + tr('・改', ' II'), r.settings, r.challenge ? chCtx(r.challenge.id, r.challenge.goal, r.settings) : null); });
+  $('#m-edit').addEventListener('click', () => { const r = lab.run; openBuilder(r.blueprint, r.name + tr('・改', ' II'), r.settings, r.challenge ? chCtx(r.challenge.id, r.challenge.goal, r.settings, r.challenge.kind) : null); });
   $('#m-help').addEventListener('click', showHelp);
   $('#m-rename').addEventListener('click', async () => {
     const v = await askText(tr('新しい名前', 'New name'), { value: lab.run.name, placeholder: tr('16文字まで', 'Up to 16 characters') });
@@ -940,6 +975,7 @@ function frame(t) {
   if (screen === 'build') guarded('build', () => builder.render());
   if (screen === 'arena') guarded('arena', () => arena.frame(dt, t));
   if (screen === 'challenge') guarded('challenge', () => chUI.frame(dt));
+  if (screen === 'race') guarded('race', () => raceUI.frame(dt));
   if (screen === 'lab' && lab.run) guarded('lab', () => labFrame(dt, t));
 }
 function labFrame(dt, t) {
@@ -1050,6 +1086,36 @@ const chUI = new ChallengeUI({
 });
 function openChallenge(q, opts = {}) { closeLabWorker(); chUI.open(q, opts); show('challenge'); }
 
+// ════════════════════════════════════════════════════════════
+//  🏁 Race Day (?race=RRR)
+// ════════════════════════════════════════════════════════════
+const raceCtx = race => chCtx(race.id, race.distance, { ...race.settings, terrain: 'flat' }, 'race');
+const raceUI = new RaceUI({
+  home: () => { closeLabWorker(); show('home'); },
+  remix: (race, r) => openBuilder(r.blueprint, tr(`${r.tag} の改造`, `${r.tag} remix`), race.settings, raceCtx(race)),
+  design: race => openBuilder(null, store.randomName(), race.settings, raceCtx(race)),
+  random: race => {
+    openBuilder(randomBody(), store.randomName(), race.settings, raceCtx(race));
+    setHint(tr('🎲 おまかせの体です。「🎲 おまかせ」で別の体に', '🎲 A random body. Tap "🎲 Random" for another one'), false, 5000);
+  },
+  resume: id => {
+    if (lab.worker && lab.run && lab.run.id === id) { show('lab'); setMode(lab.resumeMode || 'fast'); return; }
+    closeLabWorker(); resumeRun(id);
+  },
+  backToLab: () => { if (lab.worker && lab.run) { show('lab'); setMode(lab.resumeMode || 'fast'); } else show('home'); },
+});
+function openRace(q, opts = {}) { closeLabWorker(); raceUI.open(q, opts); show('race'); }
+/** ホームの「Race Day」: 公開済みのレースを新しい順に */
+async function renderHomeRaces() {
+  const box = $('#rc-list');
+  let list;
+  try { list = await loadRaceIndex(); } catch { $('#home-race').classList.add('hidden'); return; }
+  const open = list.filter(r => raceIsOpen(r)).sort((a, b) => b.id.localeCompare(a.id));
+  $('#home-race').classList.toggle('hidden', !open.length);
+  box.innerHTML = '';
+  for (const r of open) box.append(raceCard(r, () => openRace(r.id)));
+}
+
 // キャンバスの文字 (DotGothic16) は字ごとに分かれて届くので、使う字を先に読み込んでおく
 const CANVAS_LATIN = ' !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]_abcdefghijklmnopqrstuvwxyz{|}~—←↑→−⌐▁▶◠⚙⛰➡⤒·×';
 const CANVAS_CHARS = '—←↑→−⌐▁▶◠⚙⛰➡⤒、。「」〜あいかがきくぐけげこさしじすせそただっつてでとどなにのはびへべぼまみむやよらりるれろわをんアイエクグシスズタダットドニネノバビプヘムャュラリロンー一上下世丘並中了代以件伝伸位体作個値傾入全内出列前力動勢化収合同周品図固地大央姿子完容層平度徴必感成振接描新明更最有期本条横歩段決源点特省祖秒移第筋系終組統続縮置肉脳裏要覚触計記設試走足距跡跳躍軌転速進運遺部録長間陵階隠離面骨高（）＋0123456789mcptSTARTm.-+%';
@@ -1071,11 +1137,14 @@ function init() {
   $('#btn-import').addEventListener('click', importRun);
   $('#btn-help').addEventListener('click', showHelp);
   $('#btn-settings').addEventListener('click', showSettings);
-  // ?go=today: 動画に出す短い URL (softevo.app) の転送先。いまは公開中の最新の挑戦 (Race Day が始まったらレースを優先)
-  const P = new URLSearchParams(location.search), q = P.get('challenge'), go = P.get('go');
-  if (q != null) openChallenge(q || 'latest');
-  else if (go === 'today' || go === 'latest') openChallenge('latest');
-  else show('home');
+  // ?go=today: 動画に出す短い URL (softevo.app) の転送先。今日 (日本時間) 公開の Race Day があればそのレース、なければ公開中の最新の挑戦
+  const P = new URLSearchParams(location.search), q = P.get('challenge'), rq = P.get('race'), go = P.get('go');
+  if (rq != null) openRace(rq || 'latest');
+  else if (q != null) openChallenge(q || 'latest');
+  else if (go === 'today' || go === 'latest') {
+    show('home'); // レースの一覧を読む間 (すぐ切り替わる)
+    todayRace().then(id => (id ? openRace(id) : openChallenge('latest')));
+  } else show('home');
   requestAnimationFrame(frame);
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
