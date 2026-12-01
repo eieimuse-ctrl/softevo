@@ -45,7 +45,7 @@
 <div class="wrap"><table id="daily"></table></div>
 
 <h2>リンクの一覧（コピー用）</h2>
-<p class="dim">置く場所ごとに印が違います。押すとコピーされます。</p>
+<p class="dim">置く場所ごとの短いリンクです（softevo.app のサブドメイン。転送先に印が付いているので、短いリンクのまま数えられます）。押すとコピーされます。</p>
 <div id="links"></div>
 
 <h2>印の意味</h2>
@@ -56,13 +56,13 @@ import { fetchVisits } from './js/online.js';
 
 const BASE = new URL('./', location.href).href; // https://eieimuse-ctrl.github.io/softevo/
 const SRC = {
-  'yt-ch': 'YouTube チャンネルのリンク',
-  'yt-desc': 'YouTube 長尺・関連動画の概要欄',
-  'ig-bio': 'Instagram プロフィールのリンク',
-  'ig-story': 'Instagram ストーリーズのリンク',
-  'ig-dm': 'Instagram DM の返信',
-  'tt-bio': 'TikTok プロフィール（1,000フォロワー後）',
-  'app': 'softevo.app（動画に出す短い URL）',
+  'yt-ch': 'YouTube チャンネルのリンク（yt.softevo.app）',
+  'yt-desc': 'YouTube 長尺の概要欄・固定コメント',
+  'ig-bio': 'Instagram プロフィールのリンク（ig.softevo.app）',
+  'ig-story': 'Instagram ストーリーズのリンク（story.softevo.app）',
+  'ig-dm': 'Instagram DM の返信（dm.softevo.app）',
+  'tt-bio': 'TikTok プロフィール（tt.softevo.app。1,000フォロワー後）',
+  'app': 'softevo.app（動画の締めに出す URL）',
   'direct': '印なし（ブックマーク・直接入力・共有されたリンクなど）',
 };
 const $ = s => document.querySelector(s);
@@ -100,11 +100,12 @@ $('#range').addEventListener('click', e => {
   for (const x of $('#range').children) x.classList.toggle('on', x === b);
   if (data) render();
 });
-// コピー用のリンク
-const LINKS = [['yt-ch'], ['ig-bio'], ['ig-story'], ['ig-dm'], ['tt-bio'], ['yt-desc'], ['app']];
-$('#links').innerHTML = LINKS.map(([s]) => {
-  const url = `${BASE}?go=today&src=${s}`;
-  return `<div class="dim">${esc(SRC[s])}${s === 'app' ? '（Porkbun の転送先に入れる）' : ''}</div>
+// コピー用のリンク: 置き場所ごとの短いリンク (softevo.app のサブドメイン。Porkbun で ?go=today&src=印 へ転送)。
+// 短いリンクのない置き場所は、印つきの長いリンク
+const LINKS = [['ig-bio', 'ig.softevo.app'], ['yt-ch', 'yt.softevo.app'], ['tt-bio', 'tt.softevo.app'], ['ig-story', 'story.softevo.app'], ['ig-dm', 'dm.softevo.app'], ['app', 'softevo.app'], ['yt-desc', null]];
+$('#links').innerHTML = LINKS.map(([s, host]) => {
+  const target = `${BASE}?go=today&src=${s}`, url = host ? `https://${host}` : target;
+  return `<div class="dim">${esc(SRC[s])}${host ? `　<span class="zero">→ 転送先 ?go=today&amp;src=${esc(s)}</span>` : ''}</div>
     <div class="link"><input readonly value="${esc(url)}"><button data-u="${esc(url)}">コピー</button></div>`;
 }).join('');
 $('#links').addEventListener('click', async e => {
