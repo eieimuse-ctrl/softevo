@@ -142,7 +142,7 @@ export async function cheer(id) {
 }
 
 // ─── どのリンクから来たか (track.js / stats.html) ───
-/** 数を +1 (サーバー側で足す)。day: 'YYYY-MM-DD' (JST), src: 印, ev: 'v' 来た / 'e' 進化 / 's' 送信 / 'r' Race Day で勝負 / 'n' 次回エントリー */
+/** 数を +1 (サーバー側で足す)。day: 'YYYY-MM-DD' (JST), src: 印, ev: 'v' 来た / 'm' 名前の生き物 / 'e' 進化 (設計から) / 's' 送信 / 'r' 勝負 / 'n' 次回エントリー / 'h' シェア */
 export async function countVisit(day, src, ev) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^[a-z0-9][a-z0-9-]{0,23}$/.test(src) || !/^[a-z]$/.test(ev)) return;
   await req(`visits/${day}`, { method: 'PATCH', body: { [`${src}/${ev}`]: inc(1) } });
@@ -156,7 +156,7 @@ export async function fetchVisits(days = 31) {
     for (const [src, c] of Object.entries(bySrc)) {
       if (!/^[a-z0-9][a-z0-9-]{0,23}$/.test(src) || !c || typeof c !== 'object') continue;
       const n = k => (Number.isFinite(c[k]) && c[k] >= 0 ? Math.floor(c[k]) : 0);
-      (out[day] ||= {})[src] = { v: n('v'), e: n('e'), s: n('s'), r: n('r'), n: n('n') };
+      (out[day] ||= {})[src] = { v: n('v'), m: n('m'), e: n('e'), s: n('s'), r: n('r'), n: n('n'), h: n('h') };
     }
   }
   return out;

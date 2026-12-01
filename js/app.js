@@ -17,7 +17,8 @@ import * as store from './store.js';
 import { $, $$, el, toast, confirmDialog, infoDialog, askText, fitCanvas, clamp, muscleColor, PAL } from './ui.js';
 import { tr, isEn, LANG, setLang, applyStaticText, genLabel } from './i18n.js';
 import { ChallengeUI, loadIndex, isOpen, challengeCard, attemptsOf } from './challenge.js';
-import { RaceUI, loadRaceIndex, isOpen as raceIsOpen, raceCard, todayRace } from './race.js';
+import { RaceUI, loadRaceIndex, isOpen as raceIsOpen, raceCard } from './race.js';
+import { NameUI } from './name.js';
 import { sizeError, RULES, fasterThan } from './challenge-core.js';
 import { initTrack, track } from './track.js';
 
@@ -28,6 +29,7 @@ let screen = 'home';
 function show(name) {
   if (screen === 'challenge' && name !== 'challenge') chUI.leave();
   if (screen === 'race' && name !== 'race') raceUI.leave();
+  if (screen === 'name' && name !== 'name') nameUI.leave();
   screen = name;
   $$('.screen').forEach(s => s.classList.toggle('active', s.id === `screen-${name}`));
   document.body.dataset.screen = name;
@@ -37,6 +39,7 @@ function show(name) {
   if (name === 'online') lobby.enter();
   if (name === 'challenge') chUI.enter();
   if (name === 'race') raceUI.enter();
+  if (name === 'name') nameUI.enter();
 }
 
 // ════════════════════════════════════════════════════════════
@@ -976,6 +979,7 @@ function frame(t) {
   if (screen === 'arena') guarded('arena', () => arena.frame(dt, t));
   if (screen === 'challenge') guarded('challenge', () => chUI.frame(dt));
   if (screen === 'race') guarded('race', () => raceUI.frame(dt));
+  if (screen === 'name') guarded('name', () => nameUI.frame(dt));
   if (screen === 'lab' && lab.run) guarded('lab', () => labFrame(dt, t));
 }
 function labFrame(dt, t) {
@@ -1105,6 +1109,17 @@ const raceUI = new RaceUI({
   backToLab: () => { if (lab.worker && lab.run) { show('lab'); setMode(lab.resumeMode || 'fast'); } else show('home'); },
 });
 function openRace(q, opts = {}) { closeLabWorker(); raceUI.open(q, opts); show('race'); }
+
+// ════════════════════════════════════════════════════════════
+//  🧬 名前の生き物 (?name=… / softevo.app の入口)
+// ════════════════════════════════════════════════════════════
+const nameUI = new NameUI({
+  home: () => show('home'),
+  openChallenge: id => openChallenge(id),
+  openRace: id => openRace(id),
+  edit: (bp, name) => openBuilder(bp, name),
+});
+function openName(opts = {}) { closeLabWorker(); show('name'); nameUI.open(opts); }
 /** ホームの「Race Day」: 公開済みのレースを新しい順に */
 async function renderHomeRaces() {
   const box = $('#rc-list');
@@ -1135,19 +1150,21 @@ function init() {
     setHint(tr('🎲 おまかせで体をつくりました。気に入らなければ「おまかせ」をもう一度。このまま「進化スタート」でもOK', '🎲 Here is a random body. Not your type? Tap "Random" again. Or just hit "Start evolving"'), false, 6000);
   });
   $('#btn-import').addEventListener('click', importRun);
+  $('#home-name').addEventListener('submit', e => { e.preventDefault(); const v = $('#home-name-input').value; if (v.trim()) openName({ name: v }); else $('#home-name-input').focus(); });
   $('#btn-help').addEventListener('click', showHelp);
   $('#btn-settings').addEventListener('click', showSettings);
-  // ?go=today: 動画に出す短い URL (softevo.app) の転送先。今日 (日本時間) 公開の Race Day があればそのレース、なければ公開中の最新の挑戦
-  const P = new URLSearchParams(location.search), q = P.get('challenge'), rq = P.get('race'), go = P.get('go');
+  // ?go=today: 動画に出す短い URL (softevo.app・ig./yt./… のサブドメイン) の転送先。
+  //   いちばん上に今日の動画への入口 (Race Day の日はそのレース、ほかの日は最新の挑戦) と、「名前を打つ」入口 (いちばん手軽な始め方)
+  // ?name=JAKE: その名前の生き物がすぐ生まれる (シェアのリンク)
+  const P = new URLSearchParams(location.search), q = P.get('challenge'), rq = P.get('race'), go = P.get('go'), nm = P.get('name');
   if (rq != null) openRace(rq || 'latest');
   else if (q != null) openChallenge(q || 'latest');
-  else if (go === 'today' || go === 'latest') {
-    show('home'); // レースの一覧を読む間 (すぐ切り替わる)
-    todayRace().then(id => (id ? openRace(id) : openChallenge('latest')));
-  } else show('home');
+  else if (nm != null) openName({ name: nm });
+  else if (go === 'today' || go === 'latest') openName({});
+  else show('home');
   requestAnimationFrame(frame);
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 init();
 // デバッグ用
-window.__builder = builder; window.__bv = brainView; window.__lab = lab; window.__arena = arena;
+window.__builder = builder; window.__bv = brainView; window.__lab = lab; window.__arena = arena; window.__name = nameUI;
