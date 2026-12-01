@@ -126,8 +126,8 @@
 <!-- ═══════════════ 進化ラボ ═══════════════ -->
 <div id="screen-lab" class="screen">
   <header class="lab-top">
-    <button id="lab-home" class="icon-btn" title="保存してホームへ" data-en-title="Save and go home">🏠</button>
-    <div class="lab-title"><span id="lab-name"></span><small id="lab-sub"></small></div>
+    <button id="lab-home" class="icon-btn" title="ホームへ (保存します)" data-en-title="Home (saves)" aria-label="ホームへ" data-en-aria="Home">←</button>
+    <div class="lab-title"><span class="nm-brand">Soft<span>Evo</span></span></div>
     <div class="lab-stats">
       <div class="stat"><b id="st-gen">0</b><small data-en="gen">世代</small></div>
       <div class="stat gold"><b id="st-best">—</b><small id="st-best-label" data-en="best">最高記録</small></div>
@@ -138,12 +138,11 @@
       <button data-mode="watch" class="active" title="1世代ずつ再生と同期" data-en-title="One generation per replay">▶<span class="lbl" data-en=" Watch"> 観察</span></button>
       <button data-mode="fast" title="裏で全力で進化" data-en-title="Evolve at full speed in the background">⏩<span class="lbl" data-en=" Fast"> 高速</span></button>
     </div>
-    <button id="lab-save" class="icon-btn" title="保存" data-en-title="Save">💾</button>
     <div class="menu-wrap">
-      <button id="lab-menu" class="icon-btn" title="メニュー" data-en-title="Menu">⋯</button>
+      <button id="lab-menu" class="icon-btn" title="メニュー" data-en-title="Menu" aria-label="メニュー" data-en-aria="Menu">⋯</button>
       <div id="lab-menu-pop" class="menu hidden">
         <button id="m-rename" data-en="✎ Rename">✎ 名前を変更</button>
-        <button id="m-edit" data-en="🔧 Modify this body in a new experiment">🔧 この体を改造して新しい実験</button>
+        <button id="lab-save" data-en="💾 Save now">💾 いま保存</button>
         <button id="m-export" data-en="⤓ Export to file">⤓ ファイルに書き出し</button>
         <button id="m-help" data-en="? How to play">？ 遊び方</button>
       </div>
@@ -153,34 +152,46 @@
   <div id="ch-bar" class="ch-bar hidden"></div>
 
   <main class="lab-grid">
-    <section class="panel theater-panel">
-      <div class="th-stage">
-        <canvas id="theater"></canvas>
-        <div class="th-caption">
-          <div><span id="th-title" data-en="Getting ready to evolve…">進化の準備中…</span> <span id="th-chip" class="chip hidden"></span></div>
-          <small id="th-sub"></small>
-          <button id="th-latest" class="latest-btn hidden"></button>
+    <!-- 生き物のページ: どの生き物も同じ形 (名前・走り・数字・育てる/勝負/シェア/改造)。脳やグラフは「くわしく見る」 -->
+    <section class="cp-main">
+      <div class="cp-namebar"><b id="lab-name"></b><span id="cp-mark" class="cp-mark"></span></div>
+      <p id="lab-sub" class="cp-sub"></p>
+      <section class="panel theater-panel">
+        <div class="th-stage">
+          <canvas id="theater"></canvas>
+          <div class="th-caption">
+            <div><span id="th-title" data-en="Getting ready to evolve…">進化の準備中…</span> <span id="th-chip" class="chip hidden"></span></div>
+            <small id="th-sub"></small>
+            <button id="th-latest" class="latest-btn hidden"></button>
+          </div>
+          <div id="event-feed" class="event-feed"></div>
+          <div id="th-result" class="th-result"></div>
+          <div id="knock-badge" class="knock-badge hidden"><span></span><button data-en="Undo">元に戻す</button></div>
+          <div id="cp-banner" class="ch-banner hidden"></div>
+          <div class="th-progress"><div id="th-bar"></div></div>
         </div>
-        <div id="event-feed" class="event-feed"></div>
-        <div id="th-result" class="th-result"></div>
-        <div id="knock-badge" class="knock-badge hidden"><span></span><button data-en="Undo">元に戻す</button></div>
-        <div class="th-progress"><div id="th-bar"></div></div>
-      </div>
-      <div class="th-controls">
-        <div class="seg small" id="view-mode">
-          <button data-view="live" class="active" title="常に最新のチャンピオン" data-en-title="Always the latest champion" data-en="Latest">最新</button>
-          <button data-view="pinned" title="推移グラフや物語で選んだ世代をくり返す" data-en-title="Replay the generation picked in the chart or story" data-en="Picked">選択</button>
-          <button data-view="parade" title="節目の世代を並べて同時に走らせる" data-en-title="Run milestone generations side by side" data-en="Parade">パレード</button>
+        <div class="th-controls">
+          <div class="seg small" id="view-mode">
+            <button data-view="best" class="active" title="いちばんの記録の走り" data-en-title="The best run so far" data-en="Best">いちばん</button>
+            <button data-view="live" title="常に最新のチャンピオン" data-en-title="Always the latest champion" data-en="Latest">最新</button>
+            <button data-view="pinned" title="推移グラフや物語で選んだ世代をくり返す" data-en-title="Replay the generation picked in the chart or story" data-en="Picked">選択</button>
+            <button data-view="parade" title="節目の世代を並べて同時に走らせる" data-en-title="Run milestone generations side by side" data-en="Parade">パレード</button>
+          </div>
+          <div class="seg small" id="play-speed">
+            <button data-speed="0.25" title="スロー" data-en-title="Slow">¼×</button>
+            <button data-speed="1" class="active">1×</button>
+            <button data-speed="2">2×</button>
+            <button data-speed="4">4×</button>
+          </div>
+          <button id="btn-ghosts" class="tool small toggle active" title="同世代のライバルを表示" data-en-title="Show rivals from the same generation">👻</button>
+          <button id="btn-replay" class="tool small" title="最初から再生" data-en-title="Replay from the start">↺</button>
         </div>
-        <div class="seg small" id="play-speed">
-          <button data-speed="0.25" title="スロー" data-en-title="Slow">¼×</button>
-          <button data-speed="1" class="active">1×</button>
-          <button data-speed="2">2×</button>
-          <button data-speed="4">4×</button>
-        </div>
-        <button id="btn-ghosts" class="tool small toggle active" title="同世代のライバルを表示" data-en-title="Show rivals from the same generation">👻</button>
-        <button id="btn-replay" class="tool small" title="最初から再生" data-en-title="Replay from the start">↺</button>
-      </div>
+      </section>
+      <div class="cp-stats"><b id="cp-gen"></b><span id="cp-best"></span></div>
+      <div id="cp-progress" class="cp-progress hidden"><i id="cp-bar"></i></div>
+      <p id="cp-state" class="cp-state"></p>
+      <div id="cp-result" class="cp-result hidden"></div>
+      <button id="cp-more" class="btn ghost cp-more" type="button" aria-expanded="false"></button>
     </section>
 
     <section class="panel brain-panel">
@@ -299,25 +310,6 @@
   </main>
 </div>
 <!-- ═══════════════ 🧬 名前の生き物 (softevo.app の入口) ═══════════════ -->
-<div id="screen-name" class="screen">
-  <header class="lab-top nm-top">
-    <button id="nm-home" class="icon-btn" title="ホームへ" data-en-title="Home">←</button>
-    <div class="lab-title"><span class="nm-brand">Soft<span>Evo</span></span></div>
-  </header>
-  <main class="nm-body">
-    <section id="nm-grow" class="nm-grow">
-      <div class="nm-namebar"><b id="nm-name"></b><button id="nm-again" class="btn ghost small" data-en="↻ Another name">↻ 別の名前</button></div>
-      <p id="nm-sub" class="nm-sub"></p>
-      <section class="panel nm-stage" id="nm-stage">
-        <div class="th-stage"><canvas id="nm-canvas"></canvas><div id="nm-banner" class="ch-banner hidden"></div></div>
-      </section>
-      <div class="nm-stats"><b id="nm-gen"></b><span id="nm-best"></span></div>
-      <div class="nm-progress"><i id="nm-bar"></i></div>
-      <p id="nm-state" class="nm-state"></p>
-      <div id="nm-result" class="nm-result hidden"></div>
-    </section>
-  </main>
-</div>
 <div id="screen-race" class="screen">
   <header class="lab-top ch-top">
     <button id="rc-home" class="icon-btn" title="ホームへ" data-en-title="Home">←</button>

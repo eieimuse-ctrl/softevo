@@ -603,3 +603,52 @@ body.ch-run .lab-grid { height: calc(100dvh - var(--top-h) - 24px - 48px - env(s
   #run-list .run-actions .btn { padding: 4px 7px; font-size: 12px; }
   #run-list .run-actions .btn.icon { padding: 4px 6px; min-width: 0; }
 }
+
+/* ═══ 生き物のページ (進化ラボ): ふだんは名前・走り・数字・4つのボタンだけ。body.lab-details で脳やグラフも ═══ */
+#screen-lab .lab-grid { height: auto; display: flex; flex-direction: column; gap: 12px; max-width: 760px; width: 100%; margin: 0 auto; padding: 10px 12px max(40px, env(safe-area-inset-bottom)); }
+.cp-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.cp-namebar { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cp-namebar b { font-size: 40px; line-height: 1.1; color: var(--gold); text-shadow: 3px 3px 0 var(--ink); overflow-wrap: anywhere; }
+.cp-mark { font-size: 24px; }
+.cp-sub { margin: -4px 0 0; color: var(--n6); font-size: 13px; line-height: 1.5; }
+#screen-lab .theater-panel { height: min(46vh, 460px); min-height: 250px; scroll-margin-top: 70px; flex: none; }
+.cp-stats { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.cp-stats b { font-size: 26px; color: var(--white); }
+.cp-stats span { font-size: 16px; color: var(--accent); text-align: right; }
+.cp-progress { height: 10px; background: var(--n2); border: 2px solid var(--line); }
+.cp-progress i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s steps(4); }
+.cp-state { margin: 0; color: var(--n6); font-size: 13px; min-height: 1.4em; }
+.cp-result { display: flex; flex-direction: column; gap: 6px; background: var(--panel); border: 2px solid var(--gold); outline: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); padding: 12px; }
+.cp-result .nm-head { font-size: 22px; color: var(--gold); line-height: 1.35; }
+.cp-result small { color: var(--n7); font-size: 12px; line-height: 1.5; }
+.cp-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
+.cp-actions .btn { white-space: normal; line-height: 1.3; padding: 8px 6px; }
+.cp-actions .cp-grow { grid-column: 1 / -1; padding: 11px 14px; font-size: 17px; }
+.cp-race { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; background: var(--ink); border: 2px solid var(--line); font-size: 13px; }
+.cp-race .btn { white-space: normal; }
+.cp-more { align-self: stretch; font-size: 14px; padding: 8px 12px; white-space: normal; line-height: 1.4; }
+#screen-lab .th-stage .ch-banner { z-index: 4; }
+
+/* ふだん (くわしく見るを閉じている) は隠すもの */
+body:not(.lab-details) #screen-lab .lab-stats,
+body:not(.lab-details) #screen-lab #evo-mode,
+body:not(.lab-details) #screen-lab #evo-state,
+body:not(.lab-details) #screen-lab .th-controls,
+body:not(.lab-details) #screen-lab .th-caption,
+body:not(.lab-details) #screen-lab .brain-panel,
+body:not(.lab-details) #screen-lab .tabs-panel { display: none; }
+body.lab-details #screen-lab .lab-grid { max-width: 1400px; }
+#screen-lab .brain-panel { height: min(70vh, 680px); min-height: 360px; flex: none; }
+#screen-lab .tabs-panel { height: min(48vh, 460px); min-height: 280px; flex: none; }
+@media (min-width: 901px) {
+  /* 広い画面で「くわしく見る」: 左に生き物のページ + 下にグラフ、右に脳 (前の進化ラボと同じ並び) */
+  body.lab-details #screen-lab .lab-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); grid-template-areas: "main brain" "tabs brain"; align-items: start; }
+  body.lab-details #screen-lab .cp-main { grid-area: main; }
+  body.lab-details #screen-lab .brain-panel { grid-area: brain; position: sticky; top: 10px; height: calc(100dvh - var(--top-h) - 60px); }
+  body.lab-details #screen-lab .tabs-panel { grid-area: tabs; }
+}
+@media (max-width: 600px) {
+  .cp-namebar b { font-size: 34px; }
+  #screen-lab .theater-panel { height: 44vh; min-height: 240px; }
+}
+
