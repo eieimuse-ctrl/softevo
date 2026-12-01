@@ -11,7 +11,7 @@
        数字は届いた値を使わず、この端末で走らせ直して決める
        世代数は blueprint + 進化の種 から進化をやり直して確かめる (上位から裏で。合わなければ隠す)
    ===================================================================== */
-import { brainLayout, Creature, FPS } from './sim.js';
+import { brainLayout, Creature, FPS, TERRAINS } from './sim.js';
 import { Theater } from './theater.js';
 import { drawThumb } from './world.js';
 import * as online from './online.js';
@@ -68,6 +68,9 @@ const fmtRec = r => (r.cross != null ? fmtT(r.cross) : tr(`届かず ${fmtM(r.di
 const whenJST = iso => `${new Date(iso).toLocaleString(isEn ? 'en-US' : 'ja-JP', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tokyo' })} JST`;
 const nose = u => { let m = -Infinity; for (let i = 0; i < u.n; i++) m = Math.max(m, u.x[i]); return m - u.nose0; };
 const tagOf = ch => `#${ch.id}`;
+/** その回の地形 (挑戦は動画と同じ地形で走る。平地以外の回もある: #009 は階段) */
+const terrainOf = c => { const t = c && ((c.settings && c.settings.terrain) || c.terrain); return TERRAINS[t] ? t : 'flat'; }; // 一覧 (index.json) は terrain だけ持つ
+const terrainName = c => TERRAINS[terrainOf(c)].name;
 /** 回の一言: 日本語の画面では subJa (なければ出さない。英語のまま混ぜない) */
 const subOf = c => tr(c.subJa || '', c.sub || '');
 /** 記録の中身の指紋 (検証の結果を覚えておく鍵・同じ記録の重複を外す) */
@@ -141,7 +144,8 @@ export class ChallengeUI {
     this.ch = ch; this.meta = meta;
     this.setURL(id);
     $('#ch-title').textContent = tr(`🏁 ${tagOf(ch)} に挑め`, `🏁 Beat ${tagOf(ch)}`);
-    $('#ch-sub').textContent = tr(`${ch.goal} m の旗まで・12秒・同じ進化の条件`, `${ch.goal} m flag · 12 s · same evolution rules`);
+    const onT = terrainOf(ch) === 'flat' ? '' : tr(`${terrainName(ch)}・`, `${terrainName(ch)} · `);
+    $('#ch-sub').textContent = tr(`${onT}${ch.goal} m の旗まで・12秒・同じ進化の条件`, `${onT}${ch.goal} m flag · 12 s · same evolution rules`);
     this.renderControls();
     this.renderInfo();
     this.playOfficial(ch.record.gen);
@@ -265,8 +269,8 @@ export class ChallengeUI {
       el('button', { class: 'btn ghost', onclick: () => this.hooks.design(ch) }, tr('✏ 自分で設計', '✏ Design your own')),
       el('button', { class: 'btn ghost', onclick: () => this.hooks.random(ch) }, tr('🎲 おまかせ', '🎲 Random body')));
     const rules = el('p', { class: 'ch-rules dim' }, tr(
-      `決まり: 旗は ${ch.goal} m・12秒・平地・進化の設定は動画と同じ (48体)。体は 2m×2m の中に。記録は第${RULES.maxGen}世代まで。ランキングは速さと、旗に届くまでの世代数の2つ。`,
-      `Rules: ${ch.goal} m flag · 12 s · flat ground · same evolution settings as the video (48 per generation). Body must fit in 2 m × 2 m. Records count up to gen ${RULES.maxGen}. Two rankings: speed, and how few generations it took to reach the flag.`));
+      `決まり: 旗は ${ch.goal} m・12秒・${terrainName(ch)}・進化の設定は動画と同じ (48体)。体は 2m×2m の中に。記録は第${RULES.maxGen}世代まで。ランキングは速さと、旗に届くまでの世代数の2つ。`,
+      `Rules: ${ch.goal} m flag · 12 s · ${terrainOf(ch) === 'flat' ? 'flat ground' : terrainName(ch).toLowerCase()} · same evolution settings as the video (48 per generation). Body must fit in 2 m × 2 m. Records count up to gen ${RULES.maxGen}. Two rankings: speed, and how few generations it took to reach the flag.`));
     info.append(rec, acts, rules);
     const mine = attemptsOf(ch.id);
     if (mine.length) {
@@ -668,7 +672,7 @@ export function challengeCard(c, onOpen, beaten) {
   const card = el('button', { class: `ch-card${beaten ? ' beat' : ''}`, onclick: onOpen },
     cv,
     el('span', { class: 'ch-card-tag' }, `#${c.id}`, isNew ? el('i', { class: 'ch-new' }, 'NEW') : null),
-    el('span', { class: 'ch-card-goal' }, tr(`${c.goal} m の旗・${fmtT(c.record.cross)}`, `${c.goal} m flag · ${fmtT(c.record.cross)}`)),
+    el('span', { class: 'ch-card-goal' }, (terrainOf(c) === 'flat' ? '' : `${TERRAINS[terrainOf(c)].icon} `) + tr(`${c.goal} m の旗・${fmtT(c.record.cross)}`, `${c.goal} m flag · ${fmtT(c.record.cross)}`)),
     el('span', { class: 'ch-card-sub' }, beaten ? tr('✓ 勝った', '✓ beaten') : subOf(c) || genLabel(c.record.gen)));
   requestAnimationFrame(() => drawThumb(cv, c.blueprint));
   return card;
