@@ -159,7 +159,7 @@ export function raceLanes(racers, goalCm, env) {
     const L = brainLayout(r.bp, { ...DEFAULT_SETTINGS, ...r.settings, terrain: env.terrain });
     const res = runToFlag(r.bp, L, r.g, env, goalCm, env.evalSeconds);
     lanes.push({ bp: r.bp, layout: L, genome: r.g, env, label: r.label, hue: r.hue, tint: r.hue, flagCm: goalCm, flagLabel: `${goalCm / 100} m`,
-      score: u => (res.cross != null && u.t / FPS >= res.cross ? `🏁 ${res.cross.toFixed(2)} s` : `${fmtM(nose(u))} · ${(u.t / FPS).toFixed(1)} s`) });
+      score: u => (res.cross != null && u.t / FPS >= res.cross ? `🏁 ${res.cross.toFixed(2)} s` : fmtM(nose(u))) }); // 時間は上の「残り」に
     all.push({ ...r, layout: L, cross: res.cross, dist: res.dist, broken: res.broken });
   }
   return { lanes, all: all.slice().sort(byFinish), you: all.find(a => a.you) || null, D: goalCm, env };

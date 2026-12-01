@@ -8,7 +8,7 @@
 import { Creature, FPS, groundY, formatFitness } from './sim.js';
 import { Camera, drawCreature, drawWorld } from './world.js';
 import { fitCanvas, clamp, PAL, hueColor, pixelDisc, dotSpace, toDot } from './ui.js';
-import { rankLabel } from './i18n.js';
+import { rankLabel, tr } from './i18n.js';
 
 const HIST = 240; // 記録するフレーム数 (4秒)
 
@@ -36,6 +36,7 @@ export class Theater {
     this.holdT = 0;
     this.showGhosts = true;
     this.trail = [];
+    this.timerTop = 8; // 1体の走りの残り時間の位置 (上に HTML の操作が重なる画面では下げる)
     this.bindInput();
   }
 
@@ -130,11 +131,42 @@ export class Theater {
     return formatFitness(this.main.fitness(env.objective), env.objective);
   }
 
+  // ─── 残り時間: どの走りにも制限時間がある (ふつう12秒)。いちばん進んでいる走者の時刻で数える ───
+  timeLeft() {
+    let t = 0, steps = 0;
+    for (const u of this.units) { steps = Math.max(steps, u.steps); t = Math.max(t, Math.min(u.t, u.steps)); }
+    return { left: Math.max(0, (steps - t) / FPS), total: steps / FPS };
+  }
+  timerOn() { return this.spec && this.spec.timer !== false && this.units.length && this.units[0].steps > 0; }
+  timerText(left) { return left > 0 ? tr(`残り ${left.toFixed(1)} 秒`, `${left.toFixed(1)} s left`) : tr('時間切れ', "Time's up"); }
+  timerColor(left) { return left <= 3 ? PAL.r2 : left <= 6 ? PAL.g2 : PAL.t3; }
+  /** 1体の走り: 上のまん中に小さな札 (下に、減っていく棒) */
+  drawTimerPill(ctx, w) {
+    const { left, total } = this.timeLeft(), y = this.timerTop, txt = `⏱ ${this.timerText(left)}`;
+    ctx.font = '12px system-ui';
+    const pw = Math.ceil(ctx.measureText(txt).width + 20), ph = 22, x = Math.round(w / 2 - pw / 2);
+    ctx.fillStyle = 'rgba(5, 6, 14, 0.8)'; ctx.fillRect(x, y, pw, ph);
+    ctx.fillStyle = PAL.n3; ctx.fillRect(x, y + ph - 3, pw, 3);
+    ctx.fillStyle = this.timerColor(left); ctx.fillRect(x, y + ph - 3, Math.round((pw * left) / total), 3);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = left <= 3 ? PAL.r2 : PAL.white; ctx.fillText(txt, w / 2, y + 15);
+  }
+  /** レース: レーンの上の帯に大きく (数字と、減っていく棒) */
+  drawTimerBand(ctx, w, H) {
+    const { left, total } = this.timeLeft(), txt = `⏱ ${this.timerText(left)}`;
+    ctx.font = 'bold 15px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = left <= 3 ? PAL.r2 : PAL.white; ctx.fillText(txt, w / 2, Math.round(H * 0.46));
+    const bx = 16, bw = w - 32, by = H - 12;
+    ctx.fillStyle = PAL.n2; ctx.fillRect(bx, by, bw, 6);
+    ctx.fillStyle = this.timerColor(left); ctx.fillRect(bx, by, Math.round((bw * left) / total), 6);
+  }
+
   // ─── 入力: ズーム / 筋肉タップ ───
   bindInput() {
     const c = this.canvas;
     const ptrs = new Map(); let pinch = null, down = null;
-    c.addEventListener('wheel', e => { e.preventDefault(); this.userZoom = clamp(this.userZoom * Math.exp(-e.deltaY * 0.0015), 0.25, 5); }, { passive: false });
+    // ホイールで拡大。ページの中の小さな劇場 (wheel: false) は、ページのスクロールを邪魔しないよう Ctrl (トラックパッドのピンチ) のときだけ
+    c.addEventListener('wheel', e => { if (this.hooks.wheel === false && !e.ctrlKey) return; e.preventDefault(); this.userZoom = clamp(this.userZoom * Math.exp(-e.deltaY * 0.0015), 0.25, 5); }, { passive: false });
     c.addEventListener('pointerdown', e => {
       ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: this.userZoom }; }
@@ -217,6 +249,7 @@ export class Theater {
     ctx.font = '12px system-ui'; ctx.textAlign = 'center';
     ctx.fillStyle = PAL.white;
     ctx.fillText(this.liveScore(), hx, hy - this.size * 0.75 * Z - 12);
+    if (this.timerOn()) this.drawTimerPill(ctx, w);
   }
 
   glow() {
@@ -232,6 +265,9 @@ export class Theater {
   renderLanes(ctx, w, h) {
     const TOP = this.spec.top ?? 46;
     ctx.fillStyle = PAL.ink; ctx.fillRect(0, 0, w, TOP);
+    // 残り時間: 上の帯があれば帯に大きく。帯がない (かけっこ) か、上に HTML の操作が重なる画面 (timer: 'map') は位置の線の右に
+    const band = this.timerOn() && TOP >= 40 && this.spec.timer !== 'map';
+    if (band) this.drawTimerBand(ctx, w, TOP);
     ctx.save(); ctx.translate(0, TOP); h -= TOP;
     const MAP = this.spec.map ? 26 : 0;
     const units = this.units, L = units.length, lh = (h - MAP) / L;
@@ -241,7 +277,7 @@ export class Theater {
     const dist = u => (u.broken ? -Infinity : u.centroid()[0] - u.startX);
     const order = bodies.slice().sort((a, b) => dist(b) - dist(a));
     const lead = order.length ? dist(order[0]) : 0;
-    if (MAP) this.renderMap(ctx, w, MAP, bodies, lead);
+    if (MAP) this.renderMap(ctx, w, MAP, bodies, lead, this.timerOn() && !band);
     ctx.translate(0, MAP);
     units.forEach((u, i) => {
       ctx.save();
@@ -291,12 +327,17 @@ export class Theater {
   }
 
   /** 全員の位置関係 (スタート〜先頭) を1本の線に */
-  renderMap(ctx, w, H, bodies, lead) {
-    const x0 = 44, x1 = w - 16, y = H / 2 + 2;
+  renderMap(ctx, w, H, bodies, lead, timer = false) {
+    const x0 = 44, x1 = w - (timer ? 82 : 16), y = H / 2 + 2;
     const span = Math.max(100, lead) * 1.05;
     const X = d => x0 + clamp(d / span, 0, 1) * (x1 - x0);
     ctx.fillStyle = PAL.n1; ctx.fillRect(0, 0, w, H);
     ctx.fillStyle = PAL.n4; ctx.fillRect(x0, y - 1, x1 - x0, 2);
+    if (timer) {
+      const { left } = this.timeLeft();
+      ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'right'; ctx.fillStyle = this.timerColor(left);
+      ctx.fillText(left > 0 ? `⏱ ${tr(`${left.toFixed(1)}秒`, `${left.toFixed(1)} s`)}` : `⏱ ${tr('終了', 'Time')}`, w - 10, y + 4);
+    }
     ctx.font = '10px system-ui'; ctx.textAlign = 'right'; ctx.fillStyle = PAL.n6;
     ctx.fillText('START', x0 - 6, y + 4);
     for (let m = 1; m * 100 < span; m++) {

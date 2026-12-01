@@ -44,7 +44,13 @@
       <button id="btn-settings" class="icon-btn" title="設定" data-en-title="Settings" aria-label="設定" data-en-aria="Settings">⚙</button>
     </div>
   </header>
-  <div id="home-today" class="home-today"></div>
+  <!-- いちばん上: 最新の動画の生き物 (Race Day の日はそのレース)。「あ、さっきの動画のだ」がすぐわかるように -->
+  <section id="home-today" class="home-today td-loading" aria-labelledby="td-title">
+    <div class="td-head"><span id="td-tag" class="td-tag" data-en="🎬 Latest video">🎬 最新の動画</span><b id="td-title"></b><small id="td-sub"></small></div>
+    <div class="td-stage th-stage"><canvas id="td-canvas" aria-hidden="true"></canvas></div>
+    <p id="td-cap" class="td-cap" data-en="Loading…">読み込み中…</p>
+    <div id="td-actions" class="td-actions"></div>
+  </section>
   <section class="home-hero" aria-labelledby="home-q">
     <h2 id="home-q" class="home-q" data-en="What does your name become?">あなたの名前は何になる？</h2>
     <p class="nm-lead" data-en="Type a name. A body grows from it — then evolution teaches it to walk, right here, in about 20 seconds.">名前を打つと、その名前から体が生まれ、その場で進化して歩き出します（20秒ほど）。</p>
@@ -56,7 +62,6 @@
     <p id="home-name-err" class="nm-err"></p>
     <div id="home-examples" class="nm-examples"></div>
     <button id="home-design" class="btn ghost home-design" type="button" data-en="✏ Design the body yourself instead">✏ 体を自分で設計する</button>
-    <button id="nm-demo-btn" class="nm-demo" type="button" aria-label="見本" data-en-aria="Example"><canvas id="nm-demo"></canvas><small id="nm-demo-cap"></small></button>
     <p class="nm-fine" data-en="Same name, same creature — on any phone. The name stays on your device.">同じ名前なら、どの端末でも同じ生き物になります。名前はこの端末の中だけで使います。</p>
   </section>
   <section class="home-list" id="home-mine">
