@@ -2,15 +2,17 @@
    SoftEvo — creature.js
    生き物のページ (進化ラボ) で使う、画面から切り離せる部品
    ・見出しの数字: 名前の生き物は「鼻先の12秒の距離」(動画・挑戦と同じ測り方)、設計した生き物はその目標の記録
-   ・シェアの画像 (1080×1350) と、今日の動画の生き物 / Race Day の顔ぶれと並べて走るレーン
+   ・シェアの画像 (1080×1350)・勝負のレーンと勝負の画像
+   ・名前の生き物を、決まった世代まで育てる (友だちの名前と勝負するとき。どの端末でも同じ結果)
    ===================================================================== */
-import { DEFAULT_SETTINGS, Creature, FPS, brainLayout, formatFitness } from './sim.js';
+import { DEFAULT_SETTINGS, Creature, FPS, brainLayout, formatFitness, groundY } from './sim.js';
 import { Camera, drawWorld, drawCreature } from './world.js';
 import { PAL } from './ui.js';
 import { tr, isEn, genLabel } from './i18n.js';
 import { runToFlag, envOf } from './challenge-core.js';
-import { loadChallenge } from './challenge.js';
-import { raceEnv } from './race-core.js';
+import { byFinish } from './race-core.js';
+import { creatureFromName } from './name-core.js';
+import * as store from './store.js';
 
 /** 名前の生き物の進化の設定 (動画の名前の回 make-episode.mjs --from-name と同じ) */
 export const NAME_SETTINGS = { ...DEFAULT_SETTINGS, terrain: 'flat' };
@@ -106,28 +108,120 @@ function headLineJa(run, rec) {
   return `${secs(run)}秒で ${metricText(run, rec.value)} 歩く`;
 }
 
-// ─── 今日の動画の生き物 (Race Day の日は顔ぶれ) と並べて走る ───
-/** today: { kind: 'race', race } | { kind: 'challenge', meta } / me: { bp, settings, g, label } → { lanes, all, D } */
-export async function raceLanesToday(today, me) {
-  let D, env;
-  const lanes = [], all = [];
-  const lane = (bp, settings, g, label, hue) => {
-    const L = brainLayout(bp, { ...DEFAULT_SETTINGS, ...settings, terrain: 'flat' }), r = runToFlag(bp, L, g, env, D, env.evalSeconds);
-    return { lane: { bp, layout: L, genome: g, env, label, hue, tint: hue, flagCm: D, flagLabel: `${D / 100} m`, score: u => (r.cross != null && u.t / FPS >= r.cross ? `🏁 ${r.cross.toFixed(2)} s` : `${fmtM(nose(u))} · ${(u.t / FPS).toFixed(1)} s`) }, r };
-  };
-  if (today.kind === 'race') {
-    const race = today.race;
-    env = raceEnv(race); D = race.distance * 100;
-    const m = lane(me.bp, me.settings, me.g, me.label, 315);
-    lanes.push(m.lane); all.push({ you: true, label: me.name, ...m.r });
-    for (const r of race.racers) { const x = lane(r.blueprint, r.settings, r.genome, `${r.tag} ${isEn ? r.name : r.nameJa || r.name}`, r.hue); lanes.push(x.lane); all.push({ label: r.tag, ...x.r }); }
-  } else {
-    const ch = await loadChallenge(today.meta.id);
-    env = { ...envOf(NAME_SETTINGS) }; D = ch.goal * 100; // どちらも平地・12秒 (挑戦の回のゴールまで)
-    const m = lane(me.bp, me.settings, me.g, me.label, 315);
-    const them = lane(ch.blueprint, ch.settings, ch.genomes[String(ch.record.gen)], `#${ch.id}${ch.name ? ` ${ch.name}` : ''} · ${genLabel(ch.record.gen)}`, 210);
-    lanes.push(m.lane, them.lane); all.push({ you: true, label: me.name, ...m.r }, { label: `#${ch.id}`, ...them.r });
+// ─── 名前の生き物を、決まった世代まで育てる ───
+// 友だちの名前と「同じ世代まで育てて」勝負するとき・勝負のリンクを開いたとき。物理と進化は決定論的なので、
+// 同じ名前・同じ世代なら、だれの端末でも同じいちばんの脳になる (動画の名前の回とも同じ)
+export const QUICK_FLAG_CM = 500; // 名前どうし・マイ生物どうしの勝負は 5 m の旗まで (名前の回の動画と同じ)
+const grown = new Map(), growing = new Set();
+/** → Promise<{ c, layout, best: { gen, value, g }, gen }>。onProgress(できた世代, 全部) */
+export function growName(name, gen, onProgress) {
+  const c = creatureFromName(name);
+  if (!c) return Promise.reject(new Error('bad name'));
+  const key = `${c.key}@${gen}`, layout = brainLayout(c.bp, NAME_SETTINGS);
+  if (grown.has(key)) return Promise.resolve(grown.get(key));
+  // マイ生物に、ちょうどこの世代まで育てた同じ名前があれば、それを使う (やり直しても同じになるので)
+  const m = store.listRuns().find(r => r.nameKey === c.key && r.nm && r.gen === gen);
+  const d = m && store.loadRun(m.id);
+  if (d && d.nm && d.nm.best) {
+    const r = { c, layout, gen, best: { gen: d.nm.best.gen, value: d.nm.best.dist, g: store.b64ToF32(d.nm.best.g) } };
+    grown.set(key, r);
+    return Promise.resolve(r);
   }
-  const byFinish = (a, b) => (a.cross != null ? (b.cross != null ? a.cross - b.cross : -1) : b.cross != null ? 1 : b.dist - a.dist);
-  return { lanes, all: all.slice().sort(byFinish), you: all[0], D };
+  return new Promise((resolve, reject) => {
+    const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+    const job = { w, reject };
+    growing.add(job);
+    let best = null;
+    w.onmessage = ev => {
+      if (ev.data.type !== 'gen') return;
+      const s = ev.data.s, dist = s.ch ? s.ch.dist : s.champ.distance;
+      if (!best || dist > best.value) best = { gen: s.gen, value: dist, g: s.champ.genome };
+      if (onProgress) onProgress(s.gen, gen);
+      if (s.gen >= gen) { w.terminate(); growing.delete(job); const r = { c, layout, gen, best }; grown.set(key, r); resolve(r); }
+    };
+    w.onerror = e => { w.terminate(); growing.delete(job); reject(e); };
+    w.postMessage({ type: 'init', blueprint: c.bp, settings: NAME_SETTINGS, opts: { seed: c.evoSeed, challenge: MEASURE_CM } });
+    w.postMessage({ type: 'until', gen });
+    w.postMessage({ type: 'mode', mode: 'fast' });
+  });
+}
+/** 育てている途中のものをやめる (勝負の画面を離れたとき) */
+export function stopGrowing() {
+  for (const j of growing) { j.w.terminate(); j.reject(new Error('stopped')); }
+  growing.clear();
+}
+
+// ─── 勝負のレーン ───
+/** racers: [{ bp, settings, g, label, name, hue, you? }]・goalCm: 旗・env: 世界 → { lanes, all (順位順), you, D } */
+export function raceLanes(racers, goalCm, env) {
+  const lanes = [], all = [];
+  for (const r of racers) {
+    const L = brainLayout(r.bp, { ...DEFAULT_SETTINGS, ...r.settings, terrain: env.terrain });
+    const res = runToFlag(r.bp, L, r.g, env, goalCm, env.evalSeconds);
+    lanes.push({ bp: r.bp, layout: L, genome: r.g, env, label: r.label, hue: r.hue, tint: r.hue, flagCm: goalCm, flagLabel: `${goalCm / 100} m`,
+      score: u => (res.cross != null && u.t / FPS >= res.cross ? `🏁 ${res.cross.toFixed(2)} s` : `${fmtM(nose(u))} · ${(u.t / FPS).toFixed(1)} s`) });
+    all.push({ ...r, layout: L, cross: res.cross, dist: res.dist, broken: res.broken });
+  }
+  return { lanes, all: all.slice().sort(byFinish), you: all.find(a => a.you) || null, D: goalCm, env };
+}
+
+// ─── 勝負の画像 (縦長 1080×1350): レーン (2体なら大きく、Race Day の顔ぶれなら6体まで) と結果 ───
+/** o: { race: raceLanes の結果, title?: 上の大きな1行 (ふだんは「A vs B」), head: 大きな1行, sub: 小さな1行, foot: 下の呼びかけ } → File */
+export async function raceCard({ race, title, head, sub, foot }) {
+  const W = 1080, H = 1350, FONT = '"DotGothic16", monospace';
+  const top = race.all.slice(0, 6), n = top.length, names = race.all.slice(0, 2).map(r => r.name);
+  const ttl = title || `${names[0] || ''}  vs  ${names[1] || ''}`;
+  try { await document.fonts.load(`64px ${FONT}`, `${top.map(r => r.name).join('')}${ttl}${head}${sub}${foot}0123456789.mvs🏁`); } catch { /* 字が届かなくても描く */ }
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const X = cv.getContext('2d'); X.imageSmoothingEnabled = false;
+  X.fillStyle = PAL.n1; X.fillRect(0, 0, W, H);
+  for (let y = 0; y < H; y += 24) for (let x = 0; x < W; x += 24) { X.fillStyle = PAL.n2; X.fillRect(x, y, 6, 6); }
+  const text = (s, x, y, size, col, max = W - 80) => { let fs = size; X.font = `${fs}px ${FONT}`; while (X.measureText(s).width > max && fs > 24) { fs -= 4; X.font = `${fs}px ${FONT}`; } X.textAlign = 'center'; X.textBaseline = 'alphabetic'; X.fillStyle = PAL.ink; X.fillText(s, x + fs / 16, y + fs / 16); X.fillStyle = col; X.fillText(s, x, y); };
+  text('SOFTEVO', W / 2, 100, 48, PAL.t3);
+  text(ttl, W / 2, 210, 96, PAL.g2);
+  // レーン: みんなを同じ時刻 (いちばん先にゴールした体の到着の少し前) で、同じ縮尺・同じ範囲 (スタートから旗まで) に。
+  // だから、どれだけ差がついたかが、そのまま見える
+  const tShow = Math.min(...top.map(r => (r.cross != null ? r.cross : race.env.evalSeconds))) * 0.85;
+  const sims = top.map(r => {
+    const cr = new Creature(r.bp, r.layout, r.g, race.env);
+    let n0 = -Infinity; for (let k = 0; k < cr.n; k++) n0 = Math.max(n0, cr.x[k]);
+    for (let k = 0; k < Math.round(tShow * FPS) && !cr.broken; k++) cr.step();
+    let x0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (let k = 0; k < cr.n; k++) { x0 = Math.min(x0, cr.x[k]); x1 = Math.max(x1, cr.x[k]); y1 = Math.max(y1, cr.y[k]); }
+    return { r, cr, n0, x0, x1, y1 };
+  });
+  const relLo = Math.min(-30, ...sims.map(q => q.x0 - q.n0)) - 30, relHi = Math.max(race.D + 60, ...sims.map(q => q.x1 - q.n0)) + 30;
+  const k = n > 2 ? 2 : 3, lw = W / k, gap = n > 2 ? 12 : 50, Y0 = 262, Y1 = 1040;
+  const sh = n > 2 ? Math.floor((Y1 - Y0 - gap * (n - 1)) / n) : 330, lh = Math.round(sh / k);
+  const zoom = Math.min(lw / (relHi - relLo), (lh * 0.58) / Math.max(40, ...sims.map(q => q.y1)));
+  const fs = n > 2 ? 30 : 40;
+  sims.forEach(({ r, cr, n0, x0, x1 }, i) => {
+    const lo = document.createElement('canvas'); lo.width = lw; lo.height = lh;
+    const L = lo.getContext('2d'); L.imageSmoothingEnabled = false;
+    const cam = new Camera(); cam.zoom = zoom; cam.x = n0 + (relLo + relHi) / 2;
+    cam.y = groundY(race.env.terrain, (x0 + x1) / 2) + (lh * 0.24) / zoom;
+    // 旗: 2体なら世界の旗。6体のときはレーンが低いので、旗はこの画像に描く (上が切れないように)
+    drawWorld(L, cam, lw, lh, race.env.terrain, { startX: n0, record: n > 2 ? null : { x: n0 + race.D, label: `${race.D / 100} m` } });
+    L.save(); cam.apply(L, lw, lh); drawCreature(L, cr, { tint: r.hue }); L.restore();
+    const y = n > 2 ? Y0 + i * (sh + gap) : 270 + i * 380;
+    X.fillStyle = PAL.ink; X.fillRect(0, y, W, sh + 12);
+    X.drawImage(lo, 0, y + 6, W, lh * k);
+    if (n > 2) {
+      const fx = Math.round(cam.sx(n0 + race.D, lw) * k), gy = Math.round(cam.sy(groundY(race.env.terrain, n0 + race.D), lh) * k);
+      X.fillStyle = PAL.g2; X.fillRect(fx - 1, y + 10, 3, gy - 4);
+      for (let q = 0; q <= 16; q++) { const len = Math.round(28 * (1 - Math.abs(q - 8) / 8)); if (len > 0) X.fillRect(fx + 2, y + 12 + q, len, 1); }
+      X.font = `24px ${FONT}`; X.textAlign = 'right'; X.fillStyle = PAL.ink; X.fillText(`${race.D / 100} m`, fx - 8, y + 34); X.fillStyle = PAL.g2; X.fillText(`${race.D / 100} m`, fx - 10, y + 32);
+    }
+    const place = i + 1, line = `${place}. ${r.name} · ${r.cross != null ? `${r.cross.toFixed(2)} s` : fmtM(r.dist)}`;
+    X.font = `${fs}px ${FONT}`; X.textAlign = 'left'; X.textBaseline = 'alphabetic';
+    X.fillStyle = PAL.ink; X.fillText(line, 34, y + fs + 12);
+    X.fillStyle = r.you ? '#ff7fd8' : place === 1 ? PAL.g2 : PAL.white; X.fillText(line, 30, y + fs + 8);
+  });
+  text(head, W / 2, 1100, 68, PAL.white);
+  text(sub, W / 2, 1160, 34, PAL.n6);
+  X.fillStyle = PAL.t3; X.fillRect(0, 1210, W, 140);
+  X.font = `40px ${FONT}`; X.textAlign = 'center'; X.fillStyle = PAL.ink;
+  X.fillText(foot, W / 2, 1262);
+  X.font = `56px ${FONT}`; X.fillText('softevo.app', W / 2, 1326);
+  const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
+  return new File([blob], `softevo-${names.join('-vs-').replace(/[^\p{L}\p{N}-]+/gu, '-')}.png`, { type: 'image/png' });
 }

@@ -66,8 +66,9 @@
   </section>
   <section class="home-list" id="home-play">
     <h2 data-en="Play">遊ぶ</h2>
+    <button id="btn-vs" class="play-tile play-wide" type="button"><b data-en="🏁 Race">🏁 勝負</b><small data-en="Your creature vs a friend's name or the creatures from the videos">あなたの生き物 vs 友だちの名前・動画の生き物</small></button>
     <div class="play-grid">
-      <button id="btn-arena" class="play-tile" type="button"><b data-en="🏃 Race">🏃 かけっこ</b><small data-en="Line up your creatures side by side">マイ生物を横一列で走らせる</small></button>
+      <button id="btn-arena" class="play-tile" type="button"><b data-en="🏃 Line-up race">🏃 かけっこ</b><small data-en="Up to 6 side by side, any terrain">6体まで横一列で・地形も選べる</small></button>
       <button id="btn-online" class="play-tile" type="button"><b data-en="🌐 Online">🌐 オンライン</b><small data-en="Creatures other people published">みんなが公開した生き物</small></button>
     </div>
   </section>
@@ -167,7 +168,6 @@
           <div id="event-feed" class="event-feed"></div>
           <div id="th-result" class="th-result"></div>
           <div id="knock-badge" class="knock-badge hidden"><span></span><button data-en="Undo">元に戻す</button></div>
-          <div id="cp-banner" class="ch-banner hidden"></div>
           <div class="th-progress"><div id="th-bar"></div></div>
         </div>
         <div class="th-controls">
@@ -310,6 +310,22 @@
   </main>
 </div>
 <!-- ═══════════════ 🧬 名前の生き物 (softevo.app の入口) ═══════════════ -->
+<!-- ═══════════════ 🏁 勝負 (どの勝負もここから) ═══════════════ -->
+<div id="screen-vs" class="screen">
+  <header class="lab-top vs-top">
+    <button id="vs-back" class="icon-btn" title="戻る" data-en-title="Back" aria-label="戻る" data-en-aria="Back">←</button>
+    <div class="lab-title"><span class="vs-title" data-en="🏁 Race">🏁 勝負</span></div>
+  </header>
+  <main class="vs-body">
+    <section id="vs-me" class="vs-me"></section>
+    <section id="vs-stage-wrap" class="vs-stage-wrap hidden">
+      <p id="vs-head" class="vs-head"></p>
+      <section class="panel vs-stage"><div class="th-stage"><canvas id="vs-canvas"></canvas><div id="vs-wait" class="vs-wait hidden"></div></div></section>
+      <div id="vs-result" class="cp-result vs-result hidden"></div>
+    </section>
+    <section id="vs-pick" class="vs-pick"></section>
+  </main>
+</div>
 <div id="screen-race" class="screen">
   <header class="lab-top ch-top">
     <button id="rc-home" class="icon-btn" title="ホームへ" data-en-title="Home">←</button>
