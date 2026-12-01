@@ -325,7 +325,7 @@ select, .ent-gen { background: var(--ink); color: var(--text); border: 2px solid
 .help { padding-left: 22px; line-height: 1.75; color: var(--n7); }
 .help li { margin-bottom: 8px; }
 .help li::marker { color: var(--accent); }
-#toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); border: 2px solid var(--accent); outline: 2px solid var(--ink); padding: 8px 16px; border-radius: 0; font-size: 14px; opacity: 0; pointer-events: none; z-index: 200; max-width: calc(100% - 32px); text-align: center; box-shadow: 4px 4px 0 var(--ink); }
+#toast { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 64px); transform: translateX(-50%); background: var(--ink); border: 2px solid var(--accent); outline: 2px solid var(--ink); padding: 8px 16px; border-radius: 0; font-size: 14px; opacity: 0; pointer-events: none; z-index: 200; max-width: calc(100% - 32px); text-align: center; box-shadow: 4px 4px 0 var(--ink); }
 #toast.show { opacity: 1; }
 
 /* ─── レスポンシブ ─── */
@@ -377,7 +377,7 @@ select, .ent-gen { background: var(--ink); color: var(--text); border: 2px solid
 .lab-grid, .arena-grid { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
 .hero { padding-top: max(48px, calc(env(safe-area-inset-top) + 28px)); }
 body.brain-full .brain-panel { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
-#toast { bottom: max(24px, calc(env(safe-area-inset-bottom) + 12px)); }
+/* (トーストは上に。下に出すと、生き物のページの結果のボタンにかぶっていた) */
 .modal-back { padding-top: max(16px, env(safe-area-inset-top)); padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 .lab-grid { height: calc(100dvh - var(--top-h) - 24px - env(safe-area-inset-top)); }
 @media (max-width: 900px) { .lab-grid, .arena-grid { height: auto; } }
@@ -561,8 +561,6 @@ body.ch-run .lab-grid { height: calc(100dvh - var(--top-h) - 24px - 48px - env(s
 .logo.small span { text-shadow: 2px 2px 0 var(--t0), 4px 4px 0 var(--ink); }
 .logo-sub.small { margin: 0; font-size: 12px; letter-spacing: .15em; }
 .home-icons { margin-left: auto; display: flex; gap: 2px; }
-.home-today { max-width: 720px; width: 100%; margin: 8px auto 0; padding: 0 12px; }
-.home-today:empty { display: none; }
 .home-hero { max-width: 720px; width: 100%; margin: 0 auto; padding: 14px 12px 4px; display: flex; flex-direction: column; gap: 10px; }
 .home-q { margin: 0; font-size: 30px; line-height: 1.25; color: var(--white); text-shadow: 3px 3px 0 var(--ink); }
 .home-form .dice-btn { padding: 0 12px; font-size: 22px; line-height: 1; }
@@ -709,3 +707,22 @@ body.lab-details #screen-lab .lab-grid { max-width: 1400px; }
   .vs-form .btn.primary { flex: 1 1 100%; }
 }
 
+/* ═══ ホームのいちばん上: 最新の動画の生き物 ═══ */
+.home-today { box-sizing: border-box; width: calc(100% - 24px); max-width: 696px; display: flex; flex-direction: column; gap: 8px; margin: 10px auto 18px; padding: 10px; background: var(--panel); border: 2px solid var(--gold); outline: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); }
+.td-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.td-tag { font-size: 12px; color: var(--ink); background: var(--gold); padding: 2px 8px; }
+.td-head b { font-size: 22px; color: var(--gold); font-weight: normal; }
+.td-head small { font-size: 13px; color: var(--n7); }
+.td-stage { position: relative; flex: none; height: clamp(210px, 30vw, 300px); background: var(--screen); border: 2px solid var(--line); }
+.home-today.td-lanes .td-stage { height: clamp(320px, 40vw, 420px); }
+.td-cap { margin: 0; font-size: 13px; color: var(--n7); line-height: 1.5; }
+.td-actions { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 8px; }
+.td-actions .btn { white-space: normal; padding: 10px 8px; }
+.td-actions .btn.gold { font-size: 16px; }
+.td-actions .btn:only-child { grid-column: 1 / -1; }
+.home-today.td-loading .td-actions { min-height: 44px; }
+/* ページの中の劇場は、縦のスワイプでページがスクロールするように (ピンチとタップは劇場へ) */
+.th-stage canvas { touch-action: pan-y; }
+.vs-result .vs-hint { color: var(--gold); line-height: 1.5; }
+.ch-actions .ch-quick { flex: 1 1 100%; white-space: normal; }
+.cp-result .cp-hint { margin: 2px 0 0; font-size: 13px; color: var(--gold); line-height: 1.5; }

@@ -77,7 +77,7 @@ const subOf = c => tr(c.subJa || '', c.sub || '');
 const entryKey = recordKey;
 const firstLabel = gen => tr(`初到達 ${genLabel(gen)}`, `1st flag: gen ${gen}`);
 /** 鼻先のスタート位置 (体で決まる。脳には関係しない) */
-function noseStart(bp, L, g, env) {
+export function noseStart(bp, L, g, env) {
   const c = new Creature(bp, L, g, env);
   let m = -Infinity; for (let i = 0; i < c.n; i++) m = Math.max(m, c.x[i]);
   return m;
@@ -115,7 +115,7 @@ export class ChallengeUI {
     this.vstate = new Map();
     this.worker = null; this.job = null;
     this.view = null; this.result = null;
-    this.theater = new Theater($('#ch-canvas'), { onFinish: () => this.onFinish() });
+    this.theater = new Theater($('#ch-canvas'), { onFinish: () => this.onFinish(), wheel: false });
     $('#ch-home').addEventListener('click', () => hooks.home());
     $('#ch-refresh').addEventListener('click', () => this.loadBoard());
     $('#ch-back-lab').addEventListener('click', () => hooks.backToLab());
@@ -243,7 +243,7 @@ export class ChallengeUI {
   scoreText(u, r, flag, who) {
     const t = u.t / FPS;
     if (r.cross != null && t >= r.cross) return `${who} · 🏁 ${fmtT(r.cross)}`;
-    return `${who} · ${fmtM(nose(u))} · ${t.toFixed(1)} s`;
+    return `${who} · ${fmtM(nose(u))}`; // 時間は上の「残り」に
   }
   replay() {
     if (!this.view) return;
@@ -267,7 +267,9 @@ export class ChallengeUI {
     const acts = el('div', { class: 'ch-actions' },
       el('button', { class: 'btn primary', onclick: () => this.hooks.remix(ch) }, tr('🔧 この体を改造', '🔧 Remix this body')),
       el('button', { class: 'btn ghost', onclick: () => this.hooks.design(ch) }, tr('✏ 自分で設計', '✏ Design your own')),
-      el('button', { class: 'btn ghost', onclick: () => this.hooks.random(ch) }, tr('🎲 おまかせ', '🎲 Random body')));
+      el('button', { class: 'btn ghost', onclick: () => this.hooks.random(ch) }, tr('🎲 おまかせ', '🎲 Random body')),
+      // 気軽に: あなたの名前・マイ生物で、まず1回走らせてみる (勝負の画面へ)
+      el('button', { class: 'btn gold ch-quick', onclick: () => this.hooks.quickRace({ kind: 'video', id: ch.id, name: ch.name || '' }) }, tr('🏁 まずは勝負してみる (あなたの名前・マイ生物で)', '🏁 Just race it (your name or a creature)')));
     const rules = el('p', { class: 'ch-rules dim' }, tr(
       `決まり: 旗は ${ch.goal} m・12秒・${terrainName(ch)}・進化の設定は動画と同じ (48体)。体は 2m×2m の中に。記録は第${RULES.maxGen}世代まで。ランキングは速さと、旗に届くまでの世代数の2つ。`,
       `Rules: ${ch.goal} m flag · 12 s · ${terrainOf(ch) === 'flat' ? 'flat ground' : terrainName(ch).toLowerCase()} · same evolution settings as the video (48 per generation). Body must fit in 2 m × 2 m. Records count up to gen ${RULES.maxGen}. Two rankings: speed, and how few generations it took to reach the flag.`));

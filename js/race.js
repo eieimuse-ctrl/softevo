@@ -91,7 +91,7 @@ export class RaceUI {
     this.race = null; this.meta = null; this.res = null;
     this.entries = null; this.entryState = 'loading'; this.loadSeq = 0;
     this.view = null; this.result = null;
-    this.theater = new Theater($('#rc-canvas'), { onFinish: () => this.onFinish() });
+    this.theater = new Theater($('#rc-canvas'), { onFinish: () => this.onFinish(), wheel: false });
     $('#rc-home').addEventListener('click', () => hooks.home());
     $('#rc-refresh').addEventListener('click', () => this.loadEntries());
     $('#rc-back-lab').addEventListener('click', () => hooks.backToLab());
@@ -190,7 +190,7 @@ export class RaceUI {
   lane(bp, settings, g, label, hue) {
     const race = this.race, env = raceEnv(race), L = brainLayout(bp, { ...settings, terrain: 'flat' }), D = race.distance * 100;
     const r = measureRacer(race, bp, settings, g);
-    return { lane: { bp, layout: L, genome: g, env, label, hue, tint: hue, flagCm: D, flagLabel: `${race.distance} m`, score: u => (r.cross != null && u.t / FPS >= r.cross ? `🏁 ${fmtT(r.cross)}` : `${fmtM(nose(u))} · ${(u.t / FPS).toFixed(1)} s`) }, r };
+    return { lane: { bp, layout: L, genome: g, env, label, hue, tint: hue, flagCm: D, flagLabel: `${race.distance} m`, score: u => (r.cross != null && u.t / FPS >= r.cross ? `🏁 ${fmtT(r.cross)}` : fmtM(nose(u))) }, r }; // 時間は上の「残り」に
   }
   /** 動画のレース (顔ぶれだけ) */
   playLineup() {
@@ -295,7 +295,8 @@ export class RaceUI {
     const acts = el('div', { class: 'ch-actions' },
       el('button', { class: 'btn primary', onclick: () => this.hooks.design(race) }, tr('✏ レーサーを設計する', '✏ Build your racer')),
       el('button', { class: 'btn ghost', onclick: () => this.hooks.remix(race, win) }, tr(`🔧 ${win.tag} を改造`, `🔧 Remix ${win.tag}`)),
-      el('button', { class: 'btn ghost', onclick: () => this.hooks.random(race) }, tr('🎲 おまかせ', '🎲 Random body')));
+      el('button', { class: 'btn ghost', onclick: () => this.hooks.random(race) }, tr('🎲 おまかせ', '🎲 Random body')),
+      el('button', { class: 'btn gold ch-quick', onclick: () => this.hooks.quickRace({ kind: 'raceday', id: race.id }) }, tr('🏁 まずは顔ぶれと勝負してみる (あなたの名前・マイ生物で)', '🏁 Just race the lineup (your name or a creature)')));
     const rules = el('p', { class: 'ch-rules dim' }, tr(
       `決まり: ${race.distance} m・12秒・平地・進化の設定は動画と同じ (48体)。体は 2m×2m の中に。記録は第${RULES.maxGen}世代まで。レーサーが育ったら顔ぶれと勝負して、次の Race Day #${numOf(race.next)} にエントリーできます。`,
       `Rules: ${race.distance} m · 12 s · flat ground · same evolution settings as the videos (48 per generation). Body must fit in 2 m × 2 m. Records count up to gen ${RULES.maxGen}. Race the lineup with your racer, then enter Race Day #${numOf(race.next)}.`));

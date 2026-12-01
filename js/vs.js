@@ -61,28 +61,33 @@ async function videoRace(id) {
 const sameFinish = (a, b) => (a.cross != null && b.cross != null ? Math.abs(a.cross - b.cross) < 1e-9 : a.cross == null && b.cross == null && Math.abs(a.dist - b.dist) < 1e-6);
 
 export class VsUI {
-  /** hooks: { back(from), openName(name), openChallenge(id), openRace(id), arena(runId) } */
+  /** hooks: { back(from), openName(name), openChallenge(id), openRace(id), arena(runId), evolve(runId) } */
   constructor(hooks) {
     this.hooks = hooks;
-    this.theater = new Theater($('#vs-canvas'), { onFinish: () => this.showResult() });
+    this.theater = new Theater($('#vs-canvas'), { onFinish: () => this.showResult(), wheel: false });
     this.me = null; this.from = 'home'; this.race = null; this.link = null; this.lastPick = null;
     this.runToken = 0; this.pickToken = 0; this.picking = false; this.moreVids = false; this.rows = null;
     $('#vs-back').addEventListener('click', () => this.hooks.back(this.from));
   }
 
   // ─── 開く・閉じる ───
-  /** o: { me: { run } (生き物のページから), from: 'lab'|'home'|'link', vs: [A, B], gen } */
+  /** o: { me: { run } (生き物のページから), from: 'lab'|'home'|'link', vs: [A, B], gen, pick: { kind: 'video'|'raceday', id, name } (相手が決まっている) } */
   open(o = {}) {
     stopGrowing();
     this.runToken++;
-    this.from = o.from || 'home'; this.race = null; this.link = null; this.lastPick = null; this.picking = false; this.moreVids = false;
+    this.from = o.from || 'home'; this.race = null; this.link = null; this.lastPick = null; this.picking = false; this.moreVids = false; this.pending = null;
     this.hideStage();
     this.me = o.me && o.me.run ? runRacer(o.me.run, true) : null;
     if (!this.me && !o.vs) { // ホームから: いちばん新しいマイ生物 (なければ名前を打つ)
       for (const m of store.listRuns()) { const r = runRacer(store.loadRun(m.id), true); if (r) { this.me = r; break; } }
     }
+    if (o.pick && !o.vs) { // ホームの「この生き物と勝負」: あなたがいればすぐ勝負、いなければ名前を打ったら勝負
+      const p = o.pick;
+      this.lastPick = p.kind === 'raceday' ? () => this.raceDay(p.id) : () => this.raceVideo(p.id);
+      this.pending = p.kind === 'raceday' ? tr(`Race Day #${+p.id} の顔ぶれ`, `the Race Day #${+p.id} lineup`) : `#${p.id}${p.name ? ` ${p.name}` : ''}`;
+    }
     if (o.vs) this.openLink(o.vs, o.gen);
-    else { this.renderMe(); this.renderPick(); this.clearURL(); }
+    else { this.renderMe(); this.renderPick(); this.clearURL(); if (this.pending && this.me) this.lastPick(); }
     $('.vs-body').classList.toggle('vs-linkmode', !!this.link); // 送られた勝負は、まず勝負を見せる
     window.scrollTo({ top: 0 });
   }
@@ -116,8 +121,10 @@ export class VsUI {
       const t = L && L.target && L.shown ? L.target.name : null;
       box.append(el('div', { class: 'vs-me-card vs-me-empty' },
         el('div', { class: 'vs-me-info' },
-          el('b', {}, L ? (t ? tr(`🧬 あなたの名前で ${t} に挑戦`, `🧬 Take on ${t} with your name`) : tr('🧬 あなたの名前なら？', '🧬 What about your name?')) : tr('🧬 まず、あなたの名前を打ってね', '🧬 First, type your name')),
-          el('small', {}, L ? tr(`名前を打つと、その名前から生まれた生き物が同じ${genLabel(L.gen)}まで育って勝負します`, `Type your name: the creature born from it grows to the same gen ${L.gen} and races`) : tr('その名前から生まれた生き物が、あなたの代わりに走ります', 'The creature born from your name races for you')))));
+          el('b', {}, L ? (t ? tr(`🧬 あなたの名前で ${t} に挑戦`, `🧬 Take on ${t} with your name`) : tr('🧬 あなたの名前なら？', '🧬 What about your name?'))
+            : this.pending ? tr(`🧬 名前を打つと、その生き物が ${this.pending} と勝負`, `🧬 Type your name — its creature races ${this.pending}`) : tr('🧬 まず、あなたの名前を打ってね', '🧬 First, type your name')),
+          el('small', {}, L ? tr(`名前を打つと、その名前から生まれた生き物が同じ${genLabel(L.gen)}まで育って勝負します`, `Type your name: the creature born from it grows to the same gen ${L.gen} and races`)
+            : this.pending ? tr(`名前から体が生まれ、${genLabel(FIRST_GEN)}まで進化して走ります (数秒)`, `A body grows from your name and evolves to gen ${FIRST_GEN} first (a few seconds)`) : tr('その名前から生まれた生き物が、あなたの代わりに走ります', 'The creature born from your name races for you')))));
       this.picking = true;
     }
     if (this.picking) box.append(this.mePicker());
@@ -125,7 +132,7 @@ export class VsUI {
   /** あなたを変える: マイ生物から / 名前で。勝負の途中なら、同じ相手ともう一度 */
   mePicker() {
     const wrap = el('div', { class: 'vs-picker' });
-    const pickMe = r => { this.me = r; this.picking = false; this.renderMe(); this.renderPick(); if (this.lastPick) this.lastPick(); };
+    const pickMe = r => { this.me = r; this.picking = false; this.pending = null; this.renderMe(); this.renderPick(); if (this.lastPick) this.lastPick(); };
     const mine = store.listRuns().filter(m => !this.me || m.id !== this.me.id);
     if (mine.length) {
       wrap.append(el('small', { class: 'dim' }, tr('マイ生物から', 'From My creatures')));
@@ -133,7 +140,7 @@ export class VsUI {
       for (const m of mine.slice(0, 12)) chips.append(el('button', { class: 'chip-btn', type: 'button', onclick: () => { const r = runRacer(store.loadRun(m.id), true); if (!r) return toast(tr('まだ育っていません', "It hasn't evolved yet")); pickMe(r); } }, `${m.name} ${m.nameKey ? '🧬' : '✏'}`));
       wrap.append(chips);
     }
-    const btn = this.link && !this.me ? tr('▶ 挑戦', '▶ Take them on') : this.lastPick ? tr('▶ これで勝負', '▶ Race with it') : tr('これにする', 'Use it');
+    const btn = this.link && !this.me ? tr('▶ 挑戦', '▶ Take them on') : this.pending && !this.me ? tr('▶ 勝負', '▶ Race') : this.lastPick ? tr('▶ これで勝負', '▶ Race with it') : tr('これにする', 'Use it');
     wrap.append(this.nameForm('vs-me-name', this.me || mine.length ? tr('名前で', 'Or a name') : tr('あなたの名前', 'Your name'), btn, v => {
       const gen = this.link ? this.link.gen : FIRST_GEN; // 打った名前は、生まれたとき (第20世代) で。リンクから来た人はリンクの世代で
       pickMe({ kind: 'name', name: v.c.name, key: v.c.key, fromName: true, bp: v.c.bp, settings: { ...NAME_SETTINGS }, gen, label: v.c.name, you: true });
@@ -354,6 +361,8 @@ export class VsUI {
     const parts = [el('b', { class: 'nm-head' }, head), el('small', {}, sub)];
     if (same) parts.push(el('small', { class: 'vs-same' }, tr('同じ名前は同じ生き物。だから、まったく同時にゴールします', 'Same name, same creature — so they finish at exactly the same moment')));
     parts.push(el('ol', { class: 'vs-rank' }, ...R.all.map(r => el('li', { class: r.you ? 'you' : '' }, el('span', {}, r.name), el('span', {}, fin(r))))));
+    if (this.canEvolve()) parts.push(el('small', { class: 'vs-hint' }, tr(`💡 ${you.name} はまだ${genLabel(this.me.gen)}。もっと進化させてから、もう一度勝負してみよう`, `💡 ${you.name} is only at gen ${this.me.gen}. Evolve it more, then race again`)));
+    else if (this.lostAsName()) parts.push(el('small', { class: 'vs-hint' }, tr(`💡 ${you.name} は生まれたばかり (${genLabel(this.me.gen)})。マイ生物に入れて、もっと進化させてから、もう一度勝負してみよう`, `💡 ${you.name} was just born (gen ${this.me.gen}). Keep it, evolve it more, then race again`)));
     const ctx = this.ctxButton(), long = ctx && ctx.textContent.length > 15;
     parts.push(el('div', { class: `cp-actions vs-actions${ctx ? '' : ' solo'}${long ? ' stack' : ''}` },
       el('button', { class: 'btn primary', type: 'button', onclick: () => this.share() }, tr('📤 この勝負をシェア', '📤 Share this race')),
@@ -364,11 +373,22 @@ export class VsUI {
     box.classList.remove('hidden');
     if (this.link && !this.link.shown && R.ctx.link) { this.link.shown = true; if (!this.me) this.renderMe(); } // 見終えたので「あなたの名前で ○○ に挑戦」
   }
+  /** 負けた相手が決まった生き物 (動画・Race Day・マイ生物) なら、あなたをもっと進化させれば勝てるかも */
+  canEvolve() {
+    const R = this.race, me = this.me;
+    return !!(R && me && me.kind === 'run' && R.you && R.all[0] !== R.you && !sameFinish(R.all[0], R.you) && R.ctx.kind !== 'name');
+  }
+  /** 打った名前 (生まれたばかり) で、決まった生き物に負けた */
+  lostAsName() {
+    const R = this.race, me = this.me;
+    return !!(R && me && me.kind === 'name' && !this.link && R.you && R.all[0] !== R.you && !sameFinish(R.all[0], R.you) && R.ctx.kind !== 'name');
+  }
   /** 勝負のあとの、つぎの一手 */
   ctxButton() {
     const c = this.race.ctx, me = this.me;
     if (c.link && !me) return el('button', { class: 'btn gold', type: 'button', onclick: () => this.focusMe() }, tr('🧬 あなたの名前で挑戦', '🧬 Try your name'));
     if (me && me.kind === 'name') return el('button', { class: 'btn gold', type: 'button', onclick: () => this.hooks.openName(me.name) }, tr(`🧬 ${me.name} を育てる (マイ生物に)`, `🧬 Keep & grow ${me.name}`));
+    if (this.canEvolve()) return el('button', { class: 'btn gold', type: 'button', onclick: () => this.hooks.evolve(me.id) }, tr(`▶ ${me.name} をもっと育てる`, `▶ Evolve ${me.name} more`));
     if (c.kind === 'video') return el('button', { class: 'btn gold', type: 'button', onclick: () => this.hooks.openChallenge(c.id) }, tr(`🏆 #${c.id} の順位・挑戦へ`, `🏆 #${c.id} board & challenge`));
     if (c.kind === 'raceday') return el('button', { class: 'btn gold', type: 'button', onclick: () => this.hooks.openRace(c.id) }, tr('📥 Race Day の画面へ', '📥 Go to Race Day'));
     if (c.kind === 'name') return el('button', { class: 'btn gold', type: 'button', onclick: () => this.hooks.openName(c.name) }, tr(`🧬 ${c.name} を育てる`, `🧬 Grow ${c.name}`));
