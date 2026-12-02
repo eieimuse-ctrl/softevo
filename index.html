@@ -6,22 +6,22 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#0b0f24">
-<meta name="description" content="Free browser game: design a creature, let evolution train its neural-network brain until it walks, and race the creatures from the @softevolab videos. No download, no sign-up.">
+<meta name="description" content="Type your name and it grows into a pixel creature. Evolve it, enter this week's Race Day ranking, and the top 50 race in the @softevolab video. Free in your browser.">
 <!-- 題名とプレビューは英語 (動画を見る人は英語圏)。日本語の画面では data-ja の題名に替える (i18n.js) -->
-<title data-ja="SoftEvo — 進化観察ラボ">Softevo — Design a creature. Watch AI learn to walk.</title>
+<title data-ja="SoftEvo Race Day — あなたの名前で何位？">SoftEvo Race Day — What rank is YOUR name?</title>
 <link rel="canonical" href="https://eieimuse-ctrl.github.io/softevo/">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Softevo">
-<meta property="og:title" content="Softevo — Race the creature from today's video">
-<meta property="og:description" content="Free in your browser. Design a creature, let evolution teach it to walk, and beat the AI. No download, no sign-up.">
+<meta property="og:site_name" content="SoftEvo">
+<meta property="og:title" content="SoftEvo Race Day — What rank is YOUR name?">
+<meta property="og:description" content="Your name grows a creature. Evolve it, climb the ranking, and the top 50 race in the next video. Free in your browser.">
 <meta property="og:url" content="https://eieimuse-ctrl.github.io/softevo/">
 <meta property="og:image" content="https://eieimuse-ctrl.github.io/softevo/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Softevo: a pixel-art creature running toward a flag">
+<meta property="og:image:alt" content="SoftEvo: pixel-art creatures racing to a flag">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Softevo — Race the creature from today's video">
-<meta name="twitter:description" content="Free in your browser. Design a creature, let evolution teach it to walk, and beat the AI.">
+<meta name="twitter:title" content="SoftEvo Race Day — What rank is YOUR name?">
+<meta name="twitter:description" content="Your name grows a creature. Evolve it, climb the ranking, and the top 50 race in the next video.">
 <meta name="twitter:image" content="https://eieimuse-ctrl.github.io/softevo/og.png">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png">
@@ -34,372 +34,97 @@
 </head>
 <body data-screen="home">
 
-<!-- ═══════════════ ホーム ═══════════════ -->
+<!-- ═══════════════ ホーム: 今週の Race Day ═══════════════ -->
 <div id="screen-home" class="screen active">
-  <header class="home-bar">
-    <h1 class="logo small" aria-label="SoftEvo">Soft<span>Evo</span></h1>
-    <span class="logo-sub small" data-en="Evolution Lab">進化観察ラボ</span>
-    <div class="home-icons">
-      <button id="btn-help" class="icon-btn" title="遊び方" data-en-title="How to play" aria-label="遊び方" data-en-aria="How to play">?</button>
-      <button id="btn-settings" class="icon-btn" title="設定" data-en-title="Settings" aria-label="設定" data-en-aria="Settings">⚙</button>
-    </div>
+  <header class="bar">
+    <h1 class="logo" aria-label="SoftEvo">Soft<span>Evo</span></h1>
+    <span class="sp"></span>
+    <button id="btn-help" class="icon-btn" type="button" title="遊び方" data-en-title="How to play" aria-label="遊び方" data-en-aria="How to play">?</button>
+    <button id="btn-lang" class="icon-btn" type="button" title="言語" data-en-title="Language" aria-label="言語" data-en-aria="Language">⚙</button>
   </header>
-  <!-- いちばん上: 最新の動画の生き物 (Race Day の日はそのレース)。「あ、さっきの動画のだ」がすぐわかるように -->
-  <section id="home-today" class="home-today td-loading" aria-labelledby="td-title">
-    <div class="td-head"><span id="td-tag" class="td-tag" data-en="🎬 Latest video">🎬 最新の動画</span><b id="td-title"></b><small id="td-sub"></small></div>
-    <div class="td-stage th-stage"><canvas id="td-canvas" aria-hidden="true"></canvas></div>
-    <p id="td-cap" class="td-cap" data-en="Loading…">読み込み中…</p>
-    <div id="td-actions" class="td-actions"></div>
-  </section>
-  <section class="home-hero" aria-labelledby="home-q">
-    <h2 id="home-q" class="home-q" data-en="What does your name become?">あなたの名前は何になる？</h2>
-    <p id="home-lead" class="nm-lead" data-en="Type a name and a body grows from it. Watch 48 shadows of it evolve, see how its brain moves its muscles — then race the creature from the video.">名前を打つと体が生まれます。48体の影で進化していくのを見て、脳と筋肉のしくみを見たら、動画の生き物と勝負。</p>
-    <form id="home-name" class="nm-form home-form" autocomplete="off">
-      <input id="home-name-input" class="on-input nm-input" type="text" maxlength="20" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="名前" data-en-ph="your name" aria-label="名前" data-en-aria="Name">
-      <button id="home-dice" class="btn ghost dice-btn" type="button" title="ランダムな名前" data-en-title="Random name" aria-label="ランダムな名前" data-en-aria="Random name">🎲</button>
-      <button id="home-grow" class="btn primary big" type="submit" data-en="▶ Grow it">▶ 生まれさせる</button>
-    </form>
-    <p id="home-name-err" class="nm-err"></p>
-    <div id="home-examples" class="nm-examples"></div>
-    <button id="home-design" class="btn ghost home-design" type="button" data-en="✏ Design the body yourself instead">✏ 体を自分で設計する</button>
-    <p class="nm-fine" data-en="Same name, same creature — on any phone. The name stays on your device.">同じ名前なら、どの端末でも同じ生き物になります。名前はこの端末の中だけで使います。</p>
-  </section>
-  <section class="home-list" id="home-mine">
-    <div class="home-list-head"><h2 data-en="My creatures">マイ生物</h2><button id="btn-import" class="btn ghost small" title="書き出したファイルを読み込む" data-en-title="Load an exported file" data-en="📂 Import">📂 読み込み</button></div>
-    <p id="home-empty" class="empty" data-en="None yet. Type a name above — your creature lands here.">まだいません。上で名前を打つと、ここに入ります。</p>
-    <div id="run-list" class="run-grid"></div>
-  </section>
-  <!-- 1本の道のほかの遊び方は、ここにまとめる (なくさない) -->
-  <details id="home-more" class="home-more">
-    <summary data-en="More ways to play (records & rankings, Race Day, races, online)">もっと遊ぶ (記録に挑戦とランキング・Race Day・勝負・かけっこ・オンライン)</summary>
-    <section class="home-list" id="home-play">
-    <h2 data-en="Play">遊ぶ</h2>
-    <button id="btn-vs" class="play-tile play-wide" type="button"><b data-en="🏁 Race">🏁 勝負</b><small data-en="Your creature vs a friend's name or the creatures from the videos">あなたの生き物 vs 友だちの名前・動画の生き物</small></button>
-    <div class="play-grid">
-      <button id="btn-arena" class="play-tile" type="button"><b data-en="🏃 Line-up race">🏃 かけっこ</b><small data-en="Up to 6 side by side, any terrain">6体まで横一列で・地形も選べる</small></button>
-      <button id="btn-online" class="play-tile" type="button"><b data-en="🌐 Online">🌐 オンライン</b><small data-en="Creatures other people published">みんなが公開した生き物</small></button>
-    </div>
-  </section>
-    <section class="home-list hidden" id="home-race">
-    <h2 data-en="🏁 Race Day">🏁 Race Day</h2>
-    <p class="ch-home-note" data-en="The races from the videos, run live in your browser. Build a racer, beat the lineup, and enter the next Race Day.">動画のレースが、そのままここで走ります。レーサーをつくって顔ぶれに勝ち、次の Race Day にエントリーしよう。</p>
-    <div id="rc-list" class="ch-grid"></div>
-  </section>
-    <section class="home-list hidden" id="home-ch">
-    <h2 data-en="🏁 Challenges">🏁 挑戦</h2>
-    <p class="ch-home-note" data-en="Beat the creatures from the videos. Same flag, same 12 seconds — remix their body or design your own.">動画の生物に勝てるか。同じ旗・同じ12秒で、その体を改造するか、自分で設計して挑もう。</p>
-    <div id="ch-list" class="ch-grid"></div>
-  </section>
-  </details>
-</div>
-
-<!-- ═══════════════ 設計 ═══════════════ -->
-<div id="screen-build" class="screen">
-  <header class="build-top">
-    <button id="build-home" class="icon-btn" title="ホームへ" data-en-title="Home">←</button>
-    <input id="creature-name" maxlength="20" placeholder="名前" aria-label="生物の名前" data-en-ph="Name" data-en-aria="Creature name">
-    <button id="build-dice" class="icon-btn" type="button" title="ランダムな名前" data-en-title="Random name" aria-label="ランダムな名前" data-en-aria="Random name">🎲</button>
-    <div class="tool-group" id="tools">
-      <button data-tool="node" class="tool active" title="ノード (1)" data-en-title="Node (1)"><i class="ti ti-node"></i><span data-en="Node">ノード</span></button>
-      <button data-tool="bone" class="tool" title="骨 (2)" data-en-title="Bone (2)"><i class="ti ti-bone"></i><span data-en="Bone">骨</span></button>
-      <button data-tool="muscle" class="tool" title="筋肉 (3)" data-en-title="Muscle (3)"><i class="ti ti-muscle"></i><span data-en="Muscle">筋肉</span></button>
-      <button data-tool="erase" class="tool" title="消す (4)" data-en-title="Erase (4)"><i class="ti">✕</i><span data-en="Erase">消す</span></button>
-    </div>
-    <div class="tool-group">
-      <button id="btn-mirror" class="tool toggle active" title="左右対称" data-en-title="Mirror">⇋<span class="lbl" data-en=" Mirror"> 対称</span></button>
-      <button id="btn-undo" class="tool" title="元に戻す" data-en-title="Undo">↶</button>
-      <button id="btn-redo" class="tool" title="やり直し" data-en-title="Redo">↷</button>
-      <button id="btn-fit" class="tool" title="全体表示" data-en-title="Fit to view">⤢</button>
-      <button id="btn-clear" class="tool" title="全消去" data-en-title="Clear all">🗑</button>
-    </div>
-  </header>
-  <main class="build-main">
-    <canvas id="build-canvas"></canvas>
-    <div id="build-ch" class="build-ch hidden"></div>
-    <div id="presets" class="presets"><span class="presets-label" data-en="Presets">プリセット</span></div>
-    <div id="build-hint" class="hint"></div>
+  <main class="wrap">
+    <section class="hero">
+      <div class="hero-top"><b id="hm-title" class="rd-title">RACE DAY</b><span class="hero-count"><span data-en="closes in">締め切りまで</span> <b id="hm-count">—</b></span></div>
+      <p id="hm-lead" class="hero-lead"></p>
+      <div class="stage lanes"><canvas id="hm-lanes"></canvas></div>
+      <p id="hm-stat" class="hero-stat"></p>
+    </section>
+    <section class="ask">
+      <h2 class="ask-q" data-en="What rank is YOUR name?">あなたの名前は何位？</h2>
+      <p class="ask-sub" data-en="Your name grows a creature. Evolve it and enter the ranking.">名前から生き物が生まれます。進化させて、ランキングにエントリー。</p>
+      <form id="hm-form" class="name-row" autocomplete="off">
+        <input id="hm-name" maxlength="20" placeholder="名前" data-en-ph="Your name" aria-label="名前" data-en-aria="Your name" enterkeyhint="go">
+        <button id="hm-dice" class="btn icon" type="button" title="ランダムな名前" data-en-title="Random name" aria-label="ランダムな名前" data-en-aria="Random name">🎲</button>
+      </form>
+      <p id="hm-err" class="err" role="alert"></p>
+      <button id="hm-go" class="btn primary big wide" type="button" data-en="▶ Grow my creature">▶ 生まれさせる</button>
+      <p class="note" data-en="Same name, same creature — for everyone.">同じ名前なら、だれがやっても同じ生き物。</p>
+    </section>
+    <section id="hm-mine" class="mine hidden">
+      <h2 data-en="Your creatures">あなたの生き物</h2>
+      <div id="hm-list" class="mine-list"></div>
+    </section>
+    <button id="hm-board" class="btn ghost big wide" type="button" data-en="🏆 See the ranking (the top 50 make the video)">🏆 ランキングを見る (上位50体が動画に)</button>
+    <footer class="foot"><span data-en="Videos:">動画:</span> <b>@softevolab</b> · Instagram / TikTok / YouTube</footer>
   </main>
-  <footer class="build-bottom">
-    <div class="build-left">
-      <div id="build-stats" class="build-stats"></div>
-      <div id="build-error" class="build-error"></div>
-    </div>
-    <details id="build-settings">
-      <summary data-en="⚙ Evolution settings">⚙ 進化の設定</summary>
-      <div id="build-settings-body" class="settings-body"></div>
-    </details>
-    <button id="btn-preview" class="btn ghost" data-en="🫨 Test drive">🫨 試運転</button>
-    <button id="btn-evolve" class="btn primary big" data-en="▶ Start evolving">▶ 進化スタート</button>
-  </footer>
 </div>
 
-<!-- ═══════════════ 進化ラボ ═══════════════ -->
-<!-- ═══════════════ 1本の道: ① 生まれる → ② 進化 (48体の影) → ③ 脳と筋肉 → ④ 勝負 ═══════════════ -->
-<div id="screen-jn" class="screen">
-  <header class="lab-top jn-top">
-    <button id="jn-home" class="icon-btn" title="ホーム" data-en-title="Home" aria-label="ホーム" data-en-aria="Home">←</button>
-    <div class="jn-title"><b id="jn-name"></b><span id="jn-mark" class="run-mark"></span></div>
-    <button id="jn-lab" class="btn ghost small" type="button" data-en="🔬 Lab" title="グラフ・系統・脳の手術など、くわしい道具" data-en-title="Charts, lineages, brain surgery and other close-up tools">🔬 研究室</button>
+<!-- ═══════════════ 育てる ═══════════════ -->
+<div id="screen-grow" class="screen">
+  <header class="bar">
+    <button id="gw-back" class="icon-btn" type="button" title="ホーム" data-en-title="Home" aria-label="ホーム" data-en-aria="Home">←</button>
+    <b id="gw-name" class="bar-name"></b>
+    <span class="sp"></span>
+    <button id="gw-board" class="btn ghost small" type="button" data-en="🏆 Ranking">🏆 ランキング</button>
   </header>
-  <nav id="jn-steps" class="jn-steps" aria-label="すすみ方" data-en-aria="Steps">
-    <button type="button" data-step="born"><i>1</i><span data-en="Born">生まれる</span></button>
-    <button type="button" data-step="evolve"><i>2</i><span data-en="Evolve">進化</span></button>
-    <button type="button" data-step="brain"><i>3</i><span data-en="Brain">脳と筋肉</span></button>
-    <button type="button" data-step="race"><i>4</i><span id="jn-step-race" data-en="Race">勝負</span></button>
-  </nav>
-  <main class="jn-body">
-    <!-- ① 生まれる・② 進化 (同じ舞台) -->
-    <section id="jn-evolve" class="jn-pane">
-      <p id="jn-rule" class="jn-rule"></p>
-      <div class="jn-stage"><canvas class="st-bg"></canvas><canvas class="st-fg"></canvas></div>
-      <div class="jn-row"><b id="jn-best"></b><small id="jn-best-sub"></small></div>
-      <div class="jn-ctl">
-        <button id="jn-play" class="btn ghost small" type="button"></button>
-        <span id="jn-speed" class="seg" role="group" aria-label="速さ" data-en-aria="Speed"><button type="button" data-speed="1">×1</button><button type="button" data-speed="3">×3</button><button type="button" data-speed="10">×10</button></span>
-        <button id="jn-skip" class="btn ghost small" type="button" data-en="⏩ Skip ahead">⏩ 早送り</button>
-      </div>
-      <p id="jn-say" class="jn-say"></p>
-      <p id="jn-stuck" class="jn-stuck hidden"><span></span><button id="jn-edit" class="btn ghost small" type="button" data-en="✏ Edit body">✏ 体を改造</button></p>
-      <div class="jn-strip"><canvas id="jn-strip"></canvas><small id="jn-strip-cap" class="dim"></small></div>
-      <div class="jn-chart"><canvas id="jn-chart"></canvas></div>
-    </section>
-    <!-- ③ 脳と筋肉 -->
-    <section id="jn-brain" class="jn-pane hidden">
-      <p id="jn-brain-head" class="jn-head"></p>
-      <div class="jn-stage jn-stage-b"><canvas class="st-bg"></canvas><canvas class="st-fg"></canvas>
-        <button id="jn-slow" class="btn ghost small jn-slow" type="button" data-en="🐢 Slow">🐢 スロー</button></div>
-      <div id="jn-explain" class="jn-explain"></div>
-      <div class="jn-brainbox"><canvas id="jn-brain-cv"></canvas></div>
-      <canvas id="jn-wires" class="jn-wires" aria-hidden="true"></canvas>
-    </section>
-    <!-- ④ 勝負 -->
-    <section id="jn-race" class="jn-pane hidden">
-      <p id="jn-race-head" class="jn-head"></p>
-      <div class="jn-stage jn-stage-r"><canvas class="st-bg"></canvas><canvas class="st-fg"></canvas></div>
-      <div id="jn-race-res" class="cp-result vs-result hidden"></div>
-    </section>
-  </main>
-  <footer class="jn-next hidden"><button id="jn-next" class="btn primary" type="button"></button></footer>
-</div>
-
-<div id="screen-lab" class="screen">
-  <header class="lab-top">
-    <button id="lab-home" class="icon-btn" title="ホームへ (保存します)" data-en-title="Home (saves)" aria-label="ホームへ" data-en-aria="Home">←</button>
-    <div class="lab-title"><span class="nm-brand">Soft<span>Evo</span></span></div>
-    <div class="lab-stats">
-      <div class="stat"><b id="st-gen">0</b><small data-en="gen">世代</small></div>
-      <div class="stat gold"><b id="st-best">—</b><small id="st-best-label" data-en="best">最高記録</small></div>
-      <div class="stat"><b id="st-rate">—</b><small data-en="gen/min">世代/分</small></div>
-    </div>
-    <div class="seg" id="evo-mode" role="group" aria-label="進化の速さ" data-en-aria="Evolution speed">
-      <button data-mode="pause" title="一時停止 (Space)" data-en-title="Pause (Space)"><svg width="12" height="12" viewBox="0 0 12 12" aria-label="一時停止" data-en-aria="Pause"><rect x="2" y="1" width="3" height="10" rx="1" fill="currentColor"/><rect x="7" y="1" width="3" height="10" rx="1" fill="currentColor"/></svg></button>
-      <button data-mode="watch" class="active" title="1世代ずつ再生と同期" data-en-title="One generation per replay">▶<span class="lbl" data-en=" Watch"> 観察</span></button>
-      <button data-mode="fast" title="裏で全力で進化" data-en-title="Evolve at full speed in the background">⏩<span class="lbl" data-en=" Fast"> 高速</span></button>
-    </div>
-    <div class="menu-wrap">
-      <button id="lab-menu" class="icon-btn" title="メニュー" data-en-title="Menu" aria-label="メニュー" data-en-aria="Menu">⋯</button>
-      <div id="lab-menu-pop" class="menu hidden">
-        <button id="m-rename" data-en="✎ Rename">✎ 名前を変更</button>
-        <button id="lab-save" data-en="💾 Save now">💾 いま保存</button>
-        <button id="m-export" data-en="⤓ Export to file">⤓ ファイルに書き出し</button>
-        <button id="m-help" data-en="? How to play">？ 遊び方</button>
-      </div>
-    </div>
-  </header>
-  <div id="evo-state" class="evo-state"></div>
-  <div id="ch-bar" class="ch-bar hidden"></div>
-
-  <main class="lab-grid">
-    <!-- 生き物のページ: どの生き物も同じ形 (名前・走り・数字・育てる/勝負/シェア/改造)。脳やグラフは「くわしく見る」 -->
-    <section class="cp-main">
-      <div class="cp-namebar"><b id="lab-name"></b><span id="cp-mark" class="cp-mark"></span></div>
-      <p id="lab-sub" class="cp-sub"></p>
-      <section class="panel theater-panel">
-        <div class="th-stage">
-          <canvas id="theater"></canvas>
-          <div class="th-caption">
-            <div><span id="th-title" data-en="Getting ready to evolve…">進化の準備中…</span> <span id="th-chip" class="chip hidden"></span></div>
-            <small id="th-sub"></small>
-            <button id="th-latest" class="latest-btn hidden"></button>
-          </div>
-          <div id="event-feed" class="event-feed"></div>
-          <div id="th-result" class="th-result"></div>
-          <div id="knock-badge" class="knock-badge hidden"><span></span><button data-en="Undo">元に戻す</button></div>
-          <div class="th-progress"><div id="th-bar"></div></div>
+  <main class="wrap">
+    <div class="stage grow"><canvas id="gw-stage"></canvas></div>
+    <div class="gw-row"><span id="gw-gen"></span><span class="meter"><i id="gw-bar"></i></span></div>
+    <p id="gw-best" class="gw-best"></p>
+    <p id="gw-say" class="say"></p>
+    <div class="gw-ctl"><button id="gw-pause" class="btn ghost small" type="button"></button><button id="gw-pace" class="btn ghost small" type="button"></button></div>
+    <section class="entry">
+      <p id="gw-rank" class="rank"></p>
+      <p id="gw-gap" class="gap"></p>
+      <form id="gw-form" class="gw-form hidden" autocomplete="off">
+        <label data-en="Your name in the video (your SNS username — optional)">動画に出たときの名前 (SNS のユーザー名・なくてもOK)</label>
+        <div class="name-row">
+          <input id="gw-user" maxlength="30" placeholder="@username" aria-label="ユーザー名" data-en-aria="Username">
+          <select id="gw-sns" aria-label="SNS"><option value="instagram">Instagram</option><option value="tiktok">TikTok</option><option value="youtube">YouTube</option><option value="">—</option></select>
         </div>
-        <div class="th-controls">
-          <div class="seg small" id="view-mode">
-            <button data-view="best" class="active" title="いちばんの記録の走り" data-en-title="The best run so far" data-en="Best">いちばん</button>
-            <button data-view="live" title="常に最新のチャンピオン" data-en-title="Always the latest champion" data-en="Latest">最新</button>
-            <button data-view="pinned" title="推移グラフや物語で選んだ世代をくり返す" data-en-title="Replay the generation picked in the chart or story" data-en="Picked">選択</button>
-            <button data-view="parade" title="節目の世代を並べて同時に走らせる" data-en-title="Run milestone generations side by side" data-en="Parade">パレード</button>
-          </div>
-          <div class="seg small" id="play-speed">
-            <button data-speed="0.25" title="スロー" data-en-title="Slow">¼×</button>
-            <button data-speed="1" class="active">1×</button>
-            <button data-speed="2">2×</button>
-            <button data-speed="4">4×</button>
-          </div>
-          <button id="btn-ghosts" class="tool small toggle active" title="同世代のライバルを表示" data-en-title="Show rivals from the same generation">👻</button>
-          <button id="btn-replay" class="tool small" title="最初から再生" data-en-title="Replay from the start">↺</button>
-        </div>
-      </section>
-      <div class="cp-stats"><b id="cp-gen"></b><span id="cp-best"></span></div>
-      <div id="cp-progress" class="cp-progress hidden"><i id="cp-bar"></i></div>
-      <p id="cp-state" class="cp-state"></p>
-      <div id="cp-result" class="cp-result hidden"></div>
-      <button id="cp-more" class="btn ghost cp-more" type="button" aria-expanded="false"></button>
+        <button class="btn gold big wide" type="submit" data-en="🏁 Enter">🏁 エントリーする</button>
+      </form>
+      <button id="gw-enter" class="btn gold big wide" type="button"></button>
+      <p id="gw-note" class="note"></p>
+      <button id="gw-share" class="btn ghost wide" type="button" data-en="📤 Share">📤 シェア</button>
     </section>
+    <div class="chart"><canvas id="gw-chart"></canvas></div>
+  </main>
+</div>
 
-    <section class="panel brain-panel">
-      <div class="panel-head">
-        <h3 data-en="🧠 Brain">🧠 脳</h3>
-        <small id="brain-sub"></small>
-        <div class="seg small" id="brain-mode">
-          <button data-bm="activity" class="active" data-en="Activity">活動</button>
-          <button data-bm="weights" data-en="Weights">重み</button>
-          <button data-bm="mutation" data-en="Mutation">変異</button>
-        </div>
-        <button id="brain-expand" class="tool small" title="拡大" data-en-title="Expand">⤢</button>
-      </div>
-      <div class="brain-wrap">
-        <canvas id="brain"></canvas>
-        <div id="neuron-card" class="neuron-card hidden">
-          <div class="nc-head"><b id="nc-title"></b><span id="nc-val" class="nc-val"></span><button id="nc-close" class="x">✕</button></div>
-          <canvas id="nc-spark"></canvas>
-          <p id="nc-desc"></p>
-          <div id="nc-links" class="nc-links"></div>
-          <button id="nc-knock" class="btn small danger-outline" data-en="🔪 Knock out">🔪 ノックアウト</button>
-        </div>
-      </div>
-      <div id="brain-note" class="panel-note"></div>
-    </section>
-
-    <section class="panel tabs-panel">
-      <nav class="tabs">
-        <button data-tab="timeline" class="active">📈<span data-en=" Progress"> 推移</span></button>
-        <button data-tab="gait">🎼<span data-en=" Gait"> 歩容</span></button>
-        <button data-tab="clades">🌳<span data-en=" Lineages"> 系統</span></button>
-        <button data-tab="journal">📜<span data-en=" Story"> 物語</span></button>
-        <button data-tab="env">🌍<span data-en=" World"> 環境</span></button>
-      </nav>
-      <div class="tab-body">
-        <div data-pane="timeline" class="pane active"><canvas id="timeline"></canvas></div>
-        <div data-pane="gait" class="pane"><canvas id="gait"></canvas></div>
-        <div data-pane="clades" class="pane"><canvas id="clades"></canvas></div>
-        <div data-pane="journal" class="pane scroll"><ol id="journal" class="journal"></ol></div>
-        <div data-pane="env" class="pane scroll" id="env-pane"></div>
-      </div>
+<!-- ═══════════════ ランキング ═══════════════ -->
+<div id="screen-board" class="screen">
+  <header class="bar">
+    <button id="bd-back" class="icon-btn" type="button" title="ホーム" data-en-title="Home" aria-label="ホーム" data-en-aria="Home">←</button>
+    <b id="bd-title" class="bar-name"></b>
+  </header>
+  <main class="wrap">
+    <p id="bd-hello" class="hello hidden"></p>
+    <p class="bd-head"><span id="bd-lead"></span> · <span data-en="closes in">締め切りまで</span> <b id="bd-count">—</b></p>
+    <div class="stage lanes"><canvas id="bd-lanes"></canvas></div>
+    <div id="bd-me" class="bd-me"></div>
+    <ol id="bd-list" class="bd-list"></ol>
+    <section class="ask small">
+      <h2 class="ask-q" data-en="What rank is YOUR name?">あなたの名前は何位？</h2>
+      <form id="bd-form" class="name-row" autocomplete="off">
+        <input id="bd-name" maxlength="20" placeholder="名前" data-en-ph="Your name" aria-label="名前" data-en-aria="Your name" enterkeyhint="go">
+        <button class="btn primary" type="submit" data-en="▶ Grow">▶ 生まれさせる</button>
+      </form>
     </section>
   </main>
 </div>
 
-<!-- ═══════════════ かけっこ ═══════════════ -->
-<div id="screen-arena" class="screen">
-  <header class="lab-top arena-top">
-    <button id="arena-home" class="icon-btn" title="ホームへ" data-en-title="Home">←</button>
-    <div class="lab-title"><span data-en="🏃 Race">🏃 かけっこ</span><small id="arena-desc" data-en="Line up side by side under the same conditions. Body design and brain show as they are. Up to 6.">同じ条件で横一列に並んで走る。体の設計と脳の完成度がそのまま出る。最大6体</small></div>
-  </header>
-  <main class="arena-grid">
-    <section class="panel arena-stage">
-      <div class="th-stage">
-        <canvas id="arena-canvas"></canvas>
-      </div>
-      <div class="arena-controls">
-        <button id="arena-start" class="btn primary" data-en="▶ Start">▶ スタート</button>
-        <div class="seg small" id="arena-speed">
-          <button data-speed="0.25" title="スロー" data-en-title="Slow">¼×</button>
-          <button data-speed="1" class="active">1×</button>
-          <button data-speed="2">2×</button>
-          <button data-speed="4">4×</button>
-        </div>
-        <button id="arena-ghosts" class="tool small toggle active" title="ほかのレーンの生物をゴーストで重ねる" data-en-title="Overlay the other lanes as ghosts">👻</button>
-      </div>
-    </section>
-    <section class="panel arena-side">
-      <div class="panel-head"><h3 data-en="Racers">出場者</h3></div>
-      <div class="arena-side-body">
-        <div id="arena-entrants" class="entrants"></div>
-        <div id="arena-options"></div>
-        <div id="arena-result" class="arena-result"></div>
-      </div>
-    </section>
-  </main>
-</div>
-
-<!-- ═══════════════ オンライン ═══════════════ -->
-<div id="screen-online" class="screen">
-  <header class="lab-top online-top">
-    <button id="online-home" class="icon-btn" title="ホームへ" data-en-title="Home">←</button>
-    <div class="lab-title"><span data-en="🌐 Online">🌐 オンライン</span><small data-en="Publish your creature and race together">生物を公開して、みんなで一緒に走る</small></div>
-    <button id="online-name" class="btn ghost small"></button>
-    <button id="online-refresh" class="icon-btn" title="更新" data-en-title="Refresh">↻</button>
-  </header>
-  <main id="online-body" class="online-body"></main>
-</div>
-
-<!-- ═══════════════ 🏁 挑戦 (Beat #NNN) ═══════════════ -->
-<div id="screen-challenge" class="screen">
-  <header class="lab-top ch-top">
-    <button id="ch-home" class="icon-btn" title="ホームへ" data-en-title="Home">←</button>
-    <div class="lab-title"><span id="ch-title">🏁 挑戦</span><small id="ch-sub"></small></div>
-    <button id="ch-back-lab" class="btn ghost small hidden" data-en="↩ Evolution">↩ 進化へ</button>
-    <button id="ch-refresh" class="icon-btn" title="ランキングを更新" data-en-title="Refresh the ranking">↻</button>
-  </header>
-  <main class="ch-body">
-    <section class="panel ch-stage-panel" id="ch-stage">
-      <div class="th-stage"><canvas id="ch-canvas"></canvas><div id="ch-banner" class="ch-banner hidden"></div></div>
-      <div id="ch-controls" class="ch-controls"></div>
-    </section>
-    <section id="ch-info" class="ch-info"></section>
-    <section class="panel ch-board-panel">
-      <div class="panel-head">
-        <h3 data-en="🏆 Ranking">🏆 ランキング</h3>
-        <div class="seg small" id="ch-tabs">
-          <button data-tab="speed" class="active" data-en="⚡ Fastest">⚡ 速さ</button>
-          <button data-tab="gen" data-en="🧬 Fewest gens">🧬 最少GEN</button>
-        </div>
-      </div>
-      <p id="ch-rule" class="ch-rule"></p>
-      <div id="ch-board" class="ch-board"></div>
-      <div id="ch-note" class="panel-note"></div>
-    </section>
-  </main>
-</div>
-<!-- ═══════════════ 🧬 名前の生き物 (softevo.app の入口) ═══════════════ -->
-<!-- ═══════════════ 🏁 勝負 (どの勝負もここから) ═══════════════ -->
-<div id="screen-vs" class="screen">
-  <header class="lab-top vs-top">
-    <button id="vs-back" class="icon-btn" title="戻る" data-en-title="Back" aria-label="戻る" data-en-aria="Back">←</button>
-    <div class="lab-title"><span class="vs-title" data-en="🏁 Race">🏁 勝負</span></div>
-  </header>
-  <main class="vs-body">
-    <section id="vs-me" class="vs-me"></section>
-    <section id="vs-stage-wrap" class="vs-stage-wrap hidden">
-      <p id="vs-head" class="vs-head"></p>
-      <section class="panel vs-stage"><div class="th-stage"><canvas id="vs-canvas"></canvas><div id="vs-wait" class="vs-wait hidden"></div></div></section>
-      <div id="vs-result" class="cp-result vs-result hidden"></div>
-    </section>
-    <section id="vs-pick" class="vs-pick"></section>
-  </main>
-</div>
-<div id="screen-race" class="screen">
-  <header class="lab-top ch-top">
-    <button id="rc-home" class="icon-btn" title="ホームへ" data-en-title="Home">←</button>
-    <div class="lab-title"><span id="rc-title">🏁 Race Day</span><small id="rc-sub"></small></div>
-    <button id="rc-back-lab" class="btn ghost small hidden" data-en="↩ Evolution">↩ 進化へ</button>
-    <button id="rc-refresh" class="icon-btn" title="エントリーを更新" data-en-title="Refresh the entries">↻</button>
-  </header>
-  <main class="ch-body rc-body">
-    <section class="panel ch-stage-panel rc-stage-panel" id="rc-stage">
-      <div class="th-stage"><canvas id="rc-canvas"></canvas><div id="rc-banner" class="ch-banner hidden"></div></div>
-      <div id="rc-controls" class="ch-controls"></div>
-    </section>
-    <section id="rc-info" class="ch-info"></section>
-    <div id="rc-entries" class="rc-entries"></div>
-  </main>
-</div>
 <div id="toast" role="status"></div>
-<script type="module" src="js/app.js"></script>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>

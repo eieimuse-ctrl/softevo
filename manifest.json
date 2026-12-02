@@ -1,7 +1,7 @@
 {
-  "name": "Softevo — Evolution Lab",
-  "short_name": "Softevo",
-  "description": "Design a soft-bodied creature and watch its neural-network brain evolve until it walks. / 自分で設計した軟体生物が、脳を進化させて歩き出すまでを観察するシミュレータ",
+  "name": "SoftEvo Race Day",
+  "short_name": "SoftEvo",
+  "description": "Type your name and it grows into a pixel creature. Evolve it, climb this week's ranking, and the top 50 race in the @softevolab video. / 名前から生まれた生き物を進化させて、毎週のランキングへ。上位50体が動画で走る",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
