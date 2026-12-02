@@ -105,9 +105,10 @@ export class NameHome {
     return {
       key: `r${race.id}`, lanes: true,
       tag: tr('🎬 今日の動画', "🎬 Today's video"), title: `Race Day #${+race.id}`, sub: tr(`${racers.length}体 · ${race.distance} m`, `${racers.length} racers · ${race.distance} m`),
-      cap: tr('動画と同じレースが、ここで走ります。顔ぶれとの勝負は下の「もっと遊ぶ」から', 'The same race as the video, running live. Race the lineup from "More ways to play" below'),
+      cap: tr('動画と同じレースが、ここで走ります', 'The same race as the video, running live'),
       play: () => { this.td.setRun(R.lanes[0].bp, R.lanes[0].layout); this.td.play({ kind: 'lanes', lanes: R.lanes, map: true, main: 0, top: 40 }); },
-      actions: [],
+      // 動画の締め「BUILD A RACER」から来た人のために、Race Day の画面への小さな入口だけ (大きな入口は名前の欄のまま)
+      actions: [['ghost small td-link', tr('🏁 Race Day の画面へ (顔ぶれと勝負・レーサーをつくる) →', '🏁 Open Race Day (race the lineup, build a racer) →'), () => this.hooks.openRace(race.id)]],
     };
   }
   /** 読めないとき: 見本 (名前 KAI の生き物) */
