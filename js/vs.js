@@ -51,7 +51,7 @@ async function nameRacer(name, gen, onProgress, you = false) {
   return { kind: 'name', name: r.c.name, key: r.c.key, fromName: true, bp: r.c.bp, settings: { ...NAME_SETTINGS }, g: r.best.g, best: r.best, gen, label: r.c.name, you };
 }
 /** 動画の生き物 (挑戦のデータ): その回の旗と世界で。公開前の回は出さない */
-async function videoRace(id) {
+export async function videoRace(id) {
   const c = (await loadIndex()).find(x => x.id === id);
   if (!c || !isOpen(c)) throw new Error('closed');
   const ch = await loadChallenge(id), S = { ...DEFAULT_SETTINGS, ...ch.settings };

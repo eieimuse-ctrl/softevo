@@ -7,7 +7,8 @@
    ・ニューロンをタップ → 体のどこに対応するかを強調、手術 (ノックアウト)
    ===================================================================== */
 import { weightIndex, biasIndex, rhythmHz } from './sim.js';
-import { fitCanvas, clamp, signedColor, muscleColor, PAL, pixelDisc, dotSpace, toDot } from './ui.js';
+import { clamp, signedColor, muscleColor, PAL } from './ui.js';
+import { hiCanvas } from './smooth.js';
 import { tr, isEn } from './i18n.js';
 
 const GROUP_COLOR = { stretch: PAL.p2, touch: PAL.g2, body: PAL.b2, clock: PAL.t3 };
@@ -157,7 +158,8 @@ export class BrainView {
   }
 
   render(acts, knock, time) {
-    const { ctx, w, h, px } = fitCanvas(this.canvas, { px: 2 });
+    // 脳の図はなめらかに (研究室でも、1本の道の ③ と同じ見え方)
+    const { ctx, w, h } = hiCanvas(this.canvas);
     ctx.fillStyle = PAL.ink; ctx.fillRect(0, 0, w, h);
     if (!this.layout || !this.genome) return;
     this.computeLayout(w, h);
@@ -165,7 +167,6 @@ export class BrainView {
     const focus = this.sel || this.hover;
     const mode = this.mode;
     const par = mode === 'mutation' ? this.parent : null;
-    const D = px; // 1ドット (CSS px)
 
     // 見出し
     ctx.font = '11px system-ui'; ctx.textAlign = 'center'; ctx.fillStyle = PAL.n5;
@@ -176,8 +177,8 @@ export class BrainView {
     let maxW = 0.001;
     for (let i = 0; i < g.length - 1; i++) maxW = Math.max(maxW, Math.abs(g[i]));
 
-    // ── 結合: 強さを 3 段階の色で (ドット絵なので半透明は使わない) ──
-    ctx.lineCap = 'butt';
+    // ── 結合: 強さを 3 段階の色で ──
+    ctx.lineCap = 'round';
     const pulses = [];
     const lines = [[], [], [], []]; // 描く順 (弱い → 強い) に集める
     for (let l = 1; l < L; l++) {
@@ -209,53 +210,48 @@ export class BrainView {
       }
     }
     for (const group of lines) for (const [a, b, col, lw] of group) {
-      ctx.strokeStyle = col; ctx.lineWidth = lw * D;
+      ctx.strokeStyle = col; ctx.lineWidth = lw * 1.6;
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
     }
 
-    // ニューロン・信号の粒・×印はドット単位で
-    const T = ctx.getTransform();
-    dotSpace(ctx);
-    // 信号の粒 (2×2 ドット)
+    // 信号の粒
     if (mode === 'activity') {
       for (const [a, b, sv, k] of pulses) {
         const t = (time * (0.8 + Math.min(1.5, Math.abs(sv) * 0.5)) + (k * 0.618) % 1) % 1;
-        const [X, Y] = toDot(ctx, a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, T);
         ctx.fillStyle = sv >= 0 ? PAL.g3 : PAL.white;
-        ctx.fillRect(Math.round(X) - 1, Math.round(Y) - 1, 2, 2);
+        ctx.beginPath(); ctx.arc(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, 2.2, 0, 7); ctx.fill();
       }
     }
 
     // ── ニューロン ──
     for (let l = 0; l < L; l++) {
-      const R = Math.max(1, Math.round(this.radius(l) / D));
+      const R = Math.max(2.5, this.radius(l));
       for (let i = 0; i < sizes[l]; i++) {
         const p = pos[l][i], v = acts ? acts[l][i] : 0;
-        const [X, Y] = toDot(ctx, p.x, p.y, T);
         const knocked = knock && knock[l][i];
         const isSel = focus && focus.l === l && focus.i === i;
-        if (!knocked && Math.abs(v) > 0.4 && mode === 'activity') pixelDisc(ctx, X, Y, R + 2, v >= 0 ? PAL.o0 : PAL.b0);
+        const disc = (r, style) => { ctx.fillStyle = style; ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(0.5, r), 0, 7); ctx.fill(); };
+        if (!knocked && Math.abs(v) > 0.4 && mode === 'activity') disc(R + 3.5, v >= 0 ? PAL.o0 : PAL.b0);
         let ring = l === 0 ? GROUP_COLOR[inputs[i].group] : l === L - 1 ? muscleColor(i, 2) : PAL.n6;
         if (mode === 'mutation' && par && l > 0) { const bi = biasIndex(sizes, l, i); if (Math.abs(g[bi] - par[bi]) > 1e-6) ring = PAL.p2; }
-        if (isSel) pixelDisc(ctx, X, Y, R + 2, PAL.white);
-        pixelDisc(ctx, X, Y, R, knocked ? PAL.n4 : ring);
-        if (R >= 2) pixelDisc(ctx, X, Y, R - 1, knocked ? PAL.n2 : mode === 'activity' ? (signedColor(v, 0.15) || PAL.n2) : PAL.n2);
+        if (isSel) disc(R + 3, PAL.white);
+        disc(R, knocked ? PAL.n4 : ring);
+        disc(R - Math.max(1.2, R * 0.28), knocked ? PAL.n2 : mode === 'activity' ? (signedColor(v, 0.15) || PAL.n2) : PAL.n2);
         if (knocked) {
-          ctx.fillStyle = PAL.r2;
-          for (let q = -R; q <= R; q++) { ctx.fillRect(Math.round(X) + q, Math.round(Y) + q, 1, 1); ctx.fillRect(Math.round(X) + q, Math.round(Y) - q, 1, 1); }
+          ctx.strokeStyle = PAL.r2; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.moveTo(p.x - R, p.y - R); ctx.lineTo(p.x + R, p.y + R); ctx.moveTo(p.x - R, p.y + R); ctx.lineTo(p.x + R, p.y - R); ctx.stroke();
         }
       }
     }
     // 出力の色見本 (筋肉の色)
     {
-      const R = Math.max(1, Math.round(this.radius(L - 1) / D));
+      const R = Math.max(2.5, this.radius(L - 1));
       outputs.forEach((o, j) => {
-        const [X, Y] = toDot(ctx, pos[L - 1][j].x, pos[L - 1][j].y, T);
+        const p = pos[L - 1][j];
         ctx.fillStyle = muscleColor(j, 2);
-        ctx.fillRect(Math.round(X) + R + 2, Math.round(Y) - 1, 4, 2);
+        ctx.fillRect(p.x + R + 4, p.y - 1.5, 8, 3);
       });
     }
-    ctx.restore();
 
     // ── ラベル ──
     const fs = clamp(this.inSp * 0.85, 7, 12);

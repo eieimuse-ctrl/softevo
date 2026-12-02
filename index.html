@@ -53,7 +53,7 @@
   </section>
   <section class="home-hero" aria-labelledby="home-q">
     <h2 id="home-q" class="home-q" data-en="What does your name become?">あなたの名前は何になる？</h2>
-    <p class="nm-lead" data-en="Type a name. A body grows from it — then evolution teaches it to walk, right here, in about 20 seconds.">名前を打つと、その名前から体が生まれ、その場で進化して歩き出します（20秒ほど）。</p>
+    <p id="home-lead" class="nm-lead" data-en="Type a name and a body grows from it. Watch 48 shadows of it evolve, see how its brain moves its muscles — then race the creature from the video.">名前を打つと体が生まれます。48体の影で進化していくのを見て、脳と筋肉のしくみを見たら、動画の生き物と勝負。</p>
     <form id="home-name" class="nm-form home-form" autocomplete="off">
       <input id="home-name-input" class="on-input nm-input" type="text" maxlength="20" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="名前" data-en-ph="your name" aria-label="名前" data-en-aria="Name">
       <button id="home-dice" class="btn ghost dice-btn" type="button" title="ランダムな名前" data-en-title="Random name" aria-label="ランダムな名前" data-en-aria="Random name">🎲</button>
@@ -69,7 +69,10 @@
     <p id="home-empty" class="empty" data-en="None yet. Type a name above — your creature lands here.">まだいません。上で名前を打つと、ここに入ります。</p>
     <div id="run-list" class="run-grid"></div>
   </section>
-  <section class="home-list" id="home-play">
+  <!-- 1本の道のほかの遊び方は、ここにまとめる (なくさない) -->
+  <details id="home-more" class="home-more">
+    <summary data-en="More ways to play (records & rankings, Race Day, races, online)">もっと遊ぶ (記録に挑戦とランキング・Race Day・勝負・かけっこ・オンライン)</summary>
+    <section class="home-list" id="home-play">
     <h2 data-en="Play">遊ぶ</h2>
     <button id="btn-vs" class="play-tile play-wide" type="button"><b data-en="🏁 Race">🏁 勝負</b><small data-en="Your creature vs a friend's name or the creatures from the videos">あなたの生き物 vs 友だちの名前・動画の生き物</small></button>
     <div class="play-grid">
@@ -77,16 +80,17 @@
       <button id="btn-online" class="play-tile" type="button"><b data-en="🌐 Online">🌐 オンライン</b><small data-en="Creatures other people published">みんなが公開した生き物</small></button>
     </div>
   </section>
-  <section class="home-list hidden" id="home-race">
+    <section class="home-list hidden" id="home-race">
     <h2 data-en="🏁 Race Day">🏁 Race Day</h2>
     <p class="ch-home-note" data-en="The races from the videos, run live in your browser. Build a racer, beat the lineup, and enter the next Race Day.">動画のレースが、そのままここで走ります。レーサーをつくって顔ぶれに勝ち、次の Race Day にエントリーしよう。</p>
     <div id="rc-list" class="ch-grid"></div>
   </section>
-  <section class="home-list hidden" id="home-ch">
+    <section class="home-list hidden" id="home-ch">
     <h2 data-en="🏁 Challenges">🏁 挑戦</h2>
     <p class="ch-home-note" data-en="Beat the creatures from the videos. Same flag, same 12 seconds — remix their body or design your own.">動画の生物に勝てるか。同じ旗・同じ12秒で、その体を改造するか、自分で設計して挑もう。</p>
     <div id="ch-list" class="ch-grid"></div>
   </section>
+  </details>
 </div>
 
 <!-- ═══════════════ 設計 ═══════════════ -->
@@ -130,6 +134,54 @@
 </div>
 
 <!-- ═══════════════ 進化ラボ ═══════════════ -->
+<!-- ═══════════════ 1本の道: ① 生まれる → ② 進化 (48体の影) → ③ 脳と筋肉 → ④ 勝負 ═══════════════ -->
+<div id="screen-jn" class="screen">
+  <header class="lab-top jn-top">
+    <button id="jn-home" class="icon-btn" title="ホーム" data-en-title="Home" aria-label="ホーム" data-en-aria="Home">←</button>
+    <div class="jn-title"><b id="jn-name"></b><span id="jn-mark" class="run-mark"></span></div>
+    <button id="jn-lab" class="btn ghost small" type="button" data-en="🔬 Lab" title="グラフ・系統・脳の手術など、くわしい道具" data-en-title="Charts, lineages, brain surgery and other close-up tools">🔬 研究室</button>
+  </header>
+  <nav id="jn-steps" class="jn-steps" aria-label="すすみ方" data-en-aria="Steps">
+    <button type="button" data-step="born"><i>1</i><span data-en="Born">生まれる</span></button>
+    <button type="button" data-step="evolve"><i>2</i><span data-en="Evolve">進化</span></button>
+    <button type="button" data-step="brain"><i>3</i><span data-en="Brain">脳と筋肉</span></button>
+    <button type="button" data-step="race"><i>4</i><span id="jn-step-race" data-en="Race">勝負</span></button>
+  </nav>
+  <main class="jn-body">
+    <!-- ① 生まれる・② 進化 (同じ舞台) -->
+    <section id="jn-evolve" class="jn-pane">
+      <p id="jn-rule" class="jn-rule"></p>
+      <div class="jn-stage"><canvas class="st-bg"></canvas><canvas class="st-fg"></canvas></div>
+      <div class="jn-row"><b id="jn-best"></b><small id="jn-best-sub"></small></div>
+      <div class="jn-ctl">
+        <button id="jn-play" class="btn ghost small" type="button"></button>
+        <span id="jn-speed" class="seg" role="group" aria-label="速さ" data-en-aria="Speed"><button type="button" data-speed="1">×1</button><button type="button" data-speed="3">×3</button><button type="button" data-speed="10">×10</button></span>
+        <button id="jn-skip" class="btn ghost small" type="button" data-en="⏩ Skip ahead">⏩ 早送り</button>
+      </div>
+      <p id="jn-say" class="jn-say"></p>
+      <p id="jn-stuck" class="jn-stuck hidden"><span></span><button id="jn-edit" class="btn ghost small" type="button" data-en="✏ Edit body">✏ 体を改造</button></p>
+      <div class="jn-strip"><canvas id="jn-strip"></canvas><small id="jn-strip-cap" class="dim"></small></div>
+      <div class="jn-chart"><canvas id="jn-chart"></canvas></div>
+    </section>
+    <!-- ③ 脳と筋肉 -->
+    <section id="jn-brain" class="jn-pane hidden">
+      <p id="jn-brain-head" class="jn-head"></p>
+      <div class="jn-stage jn-stage-b"><canvas class="st-bg"></canvas><canvas class="st-fg"></canvas>
+        <button id="jn-slow" class="btn ghost small jn-slow" type="button" data-en="🐢 Slow">🐢 スロー</button></div>
+      <div id="jn-explain" class="jn-explain"></div>
+      <div class="jn-brainbox"><canvas id="jn-brain-cv"></canvas></div>
+      <canvas id="jn-wires" class="jn-wires" aria-hidden="true"></canvas>
+    </section>
+    <!-- ④ 勝負 -->
+    <section id="jn-race" class="jn-pane hidden">
+      <p id="jn-race-head" class="jn-head"></p>
+      <div class="jn-stage jn-stage-r"><canvas class="st-bg"></canvas><canvas class="st-fg"></canvas></div>
+      <div id="jn-race-res" class="cp-result vs-result hidden"></div>
+    </section>
+  </main>
+  <footer class="jn-next hidden"><button id="jn-next" class="btn primary" type="button"></button></footer>
+</div>
+
 <div id="screen-lab" class="screen">
   <header class="lab-top">
     <button id="lab-home" class="icon-btn" title="ホームへ (保存します)" data-en-title="Home (saves)" aria-label="ホームへ" data-en-aria="Home">←</button>

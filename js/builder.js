@@ -7,8 +7,9 @@
    ・左右対称モード、元に戻す/やり直し、試運転 (ランダムな脳でゆらす)
    ===================================================================== */
 import { NODE_R, Creature, brainLayout, randomGenome, makeRng, cloneBlueprint, validateBlueprint } from './sim.js';
-import { Camera, drawCreature, staticBody } from './world.js';
+import { Camera, staticBody } from './world.js';
 import { fitCanvas, clamp, PAL, checker, dotSpace } from './ui.js';
+import { hiCanvas, drawBody } from './smooth.js';
 import { tr } from './i18n.js';
 
 const SNAP = 5;
@@ -17,6 +18,12 @@ const MAX_NODES = 24, MAX_EDGES = 64;
 export class Builder {
   constructor(canvas, { onChange, onHint }) {
     this.canvas = canvas;
+    // 方眼と地面はドット絵、体はなめらかに (上に重ねたキャンバス。タップは下のキャンバスが受ける)
+    this.over = document.createElement('canvas');
+    this.over.className = 'build-smooth';
+    this.over.setAttribute('aria-hidden', 'true');
+    this.over.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;';
+    canvas.after(this.over);
     this.onChange = onChange || (() => {});
     this.onHint = onHint || (() => {});
     this.bp = { nodes: [], edges: [] };
@@ -298,39 +305,35 @@ export class Builder {
     ctx.fillStyle = PAL.n5; ctx.font = '11px system-ui'; ctx.textAlign = 'center';
     for (let gx = Math.ceil(x0 / 50) * 50; gx <= x1; gx += 50) ctx.fillText(`${gx}cm`, cam.sx(gx, w), gy + 16);
 
+    const O = hiCanvas(this.over), o = O.ctx;
     if (this.preview) {
       const pv = this.preview;
       for (let k = 0; k < 1; k++) pv.step();
       const [cx] = pv.centroid();
-      ctx.save();
-      ctx.translate(w / 2 - (this.previewCam.x) * Z, h / 2 + this.previewCam.y * Z);
-      ctx.scale(Z, -Z);
-      ctx.translate(-cx + this.previewCam.x, 0);
-      // 試運転は常に地面 y=0 を基準に描く
-      drawCreature(ctx, pv, {});
-      ctx.restore();
+      // 試運転は体の真ん中を追う (地面 y=0 はそのまま)
+      const pc = Object.assign(new Camera(), { zoom: Z, x: cx, y: this.previewCam.y });
+      drawBody(o, pv, pc, w, h, {});
       ctx.fillStyle = PAL.g2; ctx.textAlign = 'left'; ctx.font = '12px system-ui';
       ctx.fillText(tr('試運転中 — ランダムな脳で動かしています (タップで終了)', 'Test drive — running with a random brain (tap to stop)'), 12, 66);
       return;
     }
 
-    ctx.save(); cam.apply(ctx, w, h);
     const b = staticBody(this.bp);
     b.rx = b.x; b.ry = b.y;
-    drawCreature(ctx, b, { selNode: this.pending });
+    drawBody(o, b, cam, w, h, { rest: true, glowNodes: this.pending >= 0 ? new Set([this.pending]) : null });
     // リンク中の線
     const d = this.drag;
+    o.lineCap = 'round';
     if (d && d.kind === 'link' && d.moved) {
       const A = this.bp.nodes[d.from];
-      ctx.strokeStyle = this.tool === 'muscle' ? PAL.p2 : PAL.n7;
-      ctx.lineWidth = 3 / Z * 1.2; ctx.setLineDash([6 / Z, 5 / Z]);
-      ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(d.to.x, d.to.y); ctx.stroke(); ctx.setLineDash([]);
+      o.strokeStyle = this.tool === 'muscle' ? '#ff62d0' : '#dfe6ff';
+      o.lineWidth = 3; o.setLineDash([7, 6]);
+      o.beginPath(); o.moveTo(cam.sx(A.x, w), cam.sy(A.y, h)); o.lineTo(cam.sx(d.to.x, w), cam.sy(d.to.y, h)); o.stroke(); o.setLineDash([]);
     }
     // ホバー予告
     if (this.hover.on && !this.drag && this.tool === 'node' && this.hitNode(this.hover) < 0) {
-      ctx.strokeStyle = PAL.n4; ctx.lineWidth = 1 / Z;
-      ctx.beginPath(); ctx.arc(Math.round(this.hover.x / SNAP) * SNAP, Math.max(0, Math.round(this.hover.y / SNAP) * SNAP), NODE_R, 0, 7); ctx.stroke();
+      o.strokeStyle = 'rgba(195,207,240,0.55)'; o.lineWidth = 1.5;
+      o.beginPath(); o.arc(cam.sx(Math.round(this.hover.x / SNAP) * SNAP, w), cam.sy(Math.max(0, Math.round(this.hover.y / SNAP) * SNAP), h), Math.max(3, NODE_R * Z), 0, 7); o.stroke();
     }
-    ctx.restore();
   }
 }

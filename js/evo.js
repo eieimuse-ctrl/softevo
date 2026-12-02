@@ -6,6 +6,8 @@
    ・停滞すると変異を自動で強める (適応的変異)
    ・記録を大きく更新した個体は「新しい系統」の祖となる。
      子孫は系統を受け継ぐので、系統の盛衰 (ミュラー図) が観察できる。
+   ・full = true のとき、世代のまとめに集団の全員 (脳・成績・親・走り終えた姿) を入れる (画面の「影」用)。
+     乱数の使い方も計算も変わらないので、full でもそうでなくても同じ進化になる
    ===================================================================== */
 import { brainLayout, evaluate, randomGenome, makeRng, genomeLength } from './sim.js';
 
@@ -27,6 +29,7 @@ export class Evolver {
     const root = clade || this.newClade(null, startGen);
     if (clade) this.clades.set(clade.id, clade);
     this.envKey = '';
+    this.full = false;
     const len = genomeLength(this.layout.sizes);
     const ok = seedGenome && seedGenome.length === len;
     this.pop = [];
@@ -63,8 +66,10 @@ export class Evolver {
     return env;
   }
 
-  score(g, env) {
-    return evaluate(this.bp, this.layout, g, env).fitness;
+  score(ind, env) {
+    const r = evaluate(this.bp, this.layout, ind.g, env, { pose: this.full });
+    ind.pose = r.pose || null;
+    return r.fitness;
   }
 
   mutate(g, rate, size) {
@@ -109,7 +114,7 @@ export class Evolver {
     const t0 = performance.now();
 
     for (const ind of this.pop) {
-      if (ind.fit === null || envChanged) ind.fit = this.score(ind.g, env);
+      if (ind.fit === null || envChanged || (this.full && !ind.pose)) { const f = this.score(ind, env); if (ind.fit === null || envChanged) ind.fit = f; }
     }
     this.pop.sort((a, b) => b.fit - a.fit);
     const P = this.pop, n = P.length;
@@ -160,6 +165,9 @@ export class Evolver {
       clades: newClade || this.gen === 0 ? [...this.clades.values()] : null,
       ms: performance.now() - t0,
     };
+    // 集団の全員 (成績順)。born < gen なら前の世代からそのまま残った個体 (エリート)、pid は親
+    if (this.full) summary.pop = P.map(p => ({ id: p.id, pid: p.pid ?? null, pid2: p.pid2 ?? null, born: p.born, fit: p.fit, clade: p.clade, g: Float32Array.from(p.g), pose: p.pose ? { x: Float32Array.from(p.pose.x), y: Float32Array.from(p.pose.y), broken: p.pose.broken } : null }));
+    summary.elites = Math.max(2, Math.round(n * 0.06));
 
     // 次世代
     const S = this.settings;
@@ -169,11 +177,11 @@ export class Evolver {
     const size = S.mutationSize * this.boost();
     while (next.length < S.population) {
       const a = this.pick();
-      let g;
-      if (this.rng() < 0.3) { const b = this.pick(); g = this.crossover(a, b); }
+      let g, b = null;
+      if (this.rng() < 0.3) { b = this.pick(); g = this.crossover(a, b); }
       else g = Float32Array.from(a.g);
       this.mutate(g, S.mutationRate, size);
-      next.push({ id: this.nextId++, g, parent: a.g, clade: a.clade, fit: null, born: this.gen + 1 });
+      next.push({ id: this.nextId++, g, parent: a.g, pid: a.id, pid2: b ? b.id : null, clade: a.clade, fit: null, born: this.gen + 1 });
     }
     this.pop = next.slice(0, S.population);
     this.gen++;

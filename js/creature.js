@@ -6,8 +6,9 @@
    ・名前の生き物を、決まった世代まで育てる (友だちの名前と勝負するとき。どの端末でも同じ結果)
    ===================================================================== */
 import { DEFAULT_SETTINGS, Creature, FPS, brainLayout, formatFitness, groundY } from './sim.js';
-import { Camera, drawWorld, drawCreature } from './world.js';
-import { PAL } from './ui.js';
+import { Camera, drawWorld } from './world.js';
+import { PAL, hueColor } from './ui.js';
+import { drawBody } from './smooth.js';
 import { tr, isEn, genLabel } from './i18n.js';
 import { runToFlag, envOf } from './challenge-core.js';
 import { byFinish } from './race-core.js';
@@ -81,9 +82,12 @@ export async function shareCard({ run, rec, layout }) {
   // 生き物は横幅の4割ほど・地面は下から3割の高さ (動画の画角に近く)
   const cam = new Camera(); cam.zoom = Math.min(lw * 0.4 / Math.max(60, x1 - x0), lh * 0.5 / Math.max(40, y1)); cam.x = (x0 + x1) / 2; cam.y = lh * 0.22 / cam.zoom;
   drawWorld(L, cam, lw, lh, env.terrain, { startX: n0 });
-  L.save(); cam.apply(L, lw, lh); drawCreature(L, cr, { tint: named ? 160 : 40 }); L.restore();
   X.fillStyle = PAL.ink; X.fillRect(0, 420, W, lh * 3 + 12);
   X.drawImage(lo, 0, 426, W, lh * 3);
+  // 生き物はなめらかに (世界はドット絵のまま)
+  X.save(); X.translate(0, 426); X.imageSmoothingEnabled = true;
+  drawBody(X, cr, Object.assign(new Camera(), { zoom: cam.zoom * 3, x: cam.x, y: cam.y }), W, lh * 3, { tint: hueColor(named ? 160 : 40, 2) });
+  X.restore(); X.imageSmoothingEnabled = false;
   let bs = 72; X.font = `${bs}px ${FONT}`; while (X.measureText(big).width > W - 80 && bs > 40) { bs -= 4; X.font = `${bs}px ${FONT}`; }
   text(big, W / 2, 1110, bs, PAL.white);
   text(isEn ? `after ${rec.gen} generations of evolution` : `進化 ${rec.gen} 世代目`, W / 2, 1170, 36, PAL.n6);
@@ -201,10 +205,12 @@ export async function raceCard({ race, title, head, sub, foot }) {
     cam.y = groundY(race.env.terrain, (x0 + x1) / 2) + (lh * 0.24) / zoom;
     // 旗: 2体なら世界の旗。6体のときはレーンが低いので、旗はこの画像に描く (上が切れないように)
     drawWorld(L, cam, lw, lh, race.env.terrain, { startX: n0, record: n > 2 ? null : { x: n0 + race.D, label: `${race.D / 100} m` } });
-    L.save(); cam.apply(L, lw, lh); drawCreature(L, cr, { tint: r.hue }); L.restore();
     const y = n > 2 ? Y0 + i * (sh + gap) : 270 + i * 380;
     X.fillStyle = PAL.ink; X.fillRect(0, y, W, sh + 12);
     X.drawImage(lo, 0, y + 6, W, lh * k);
+    X.save(); X.translate(0, y + 6); X.beginPath(); X.rect(0, 0, W, lh * k); X.clip(); X.imageSmoothingEnabled = true;
+    drawBody(X, cr, Object.assign(new Camera(), { zoom: cam.zoom * k, x: cam.x, y: cam.y }), W, lh * k, { tint: r.hue != null ? hueColor(r.hue, 2) : undefined });
+    X.restore(); X.imageSmoothingEnabled = false;
     if (n > 2) {
       const fx = Math.round(cam.sx(n0 + race.D, lw) * k), gy = Math.round(cam.sy(groundY(race.env.terrain, n0 + race.D), lh) * k);
       X.fillStyle = PAL.g2; X.fillRect(fx - 1, y + 10, 3, gy - 4);

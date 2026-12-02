@@ -6,8 +6,9 @@
    ・脳の手術 (ノックアウト) をリアルタイムに適用
    ===================================================================== */
 import { Creature, FPS, groundY, formatFitness } from './sim.js';
-import { Camera, drawCreature, drawWorld } from './world.js';
+import { Camera, drawWorld } from './world.js';
 import { fitCanvas, clamp, PAL, hueColor, pixelDisc, dotSpace, toDot } from './ui.js';
+import { hiCanvas, drawBody, drawShadows } from './smooth.js';
 import { rankLabel, tr } from './i18n.js';
 
 const HIST = 240; // 記録するフレーム数 (4秒)
@@ -23,6 +24,13 @@ export class Theater {
   constructor(canvas, hooks = {}) {
     this.canvas = canvas;
     this.hooks = hooks;
+    // 生き物と影は、ドット絵の世界の上に重ねたなめらかなキャンバスに描く (しくみが見てわかるように)
+    this.over = document.createElement('canvas');
+    this.over.className = 'th-smooth';
+    this.over.setAttribute('aria-hidden', 'true');
+    this.over.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;';
+    canvas.after(this.over);
+    if (canvas.parentElement && getComputedStyle(canvas.parentElement).position === 'static') canvas.parentElement.style.position = 'relative';
     this.cam = new Camera();
     this.userZoom = 1;
     this.speed = 1;
@@ -210,6 +218,7 @@ export class Theater {
   render() {
     // レーン (小さな生物がたくさん) は細かいドット、1匹を大きく映す時は画面幅で決める
     const { ctx, w, h } = fitCanvas(this.canvas, { px: this.spec && this.spec.kind === 'lanes' ? 2 : 0 });
+    this.O = hiCanvas(this.over);
     if (!this.main) { ctx.fillStyle = PAL.ink; ctx.fillRect(0, 0, w, h); return; }
     if (this.spec.kind === 'lanes') return this.renderLanes(ctx, w, h);
     const env = this.spec.env;
@@ -240,9 +249,10 @@ export class Theater {
       for (let i = 2; i < this.trail.length; i += 2) ctx.lineTo(this.trail[i], this.trail[i + 1]);
       ctx.stroke(); ctx.setLineDash([]);
     }
-    if (this.showGhosts) for (const g of this.ghosts) drawCreature(ctx, g, { ghost: g.hue, alpha: 0.28, eyes: false });
-    drawCreature(ctx, this.main, this.glow());
     ctx.restore();
+    const O = this.O.ctx;
+    if (this.showGhosts && this.ghosts.length) drawShadows(O, this.ghosts, this.cam, w, h, { color: '#c3cff0', alpha: 0.35, width: 1.3 });
+    drawBody(O, this.main, this.cam, w, h, { ...this.glow(), tint: this.spec.tint != null ? hueColor(this.spec.tint, 2) : undefined });
 
     // 生物の頭上ラベル
     const [hx, hy] = [this.cam.sx(cx, w), this.cam.sy(cy, h)];
@@ -294,16 +304,18 @@ export class Theater {
       cam.y = groundY(l.env.terrain, cx) + lh * 0.25 / Z;
       // 挑戦のレースは、どのレーンにも同じ距離に旗 (鼻先のスタートから flagCm)
       drawWorld(ctx, cam, w, lh, l.env.terrain, { startX: u.startX, record: l.flagCm != null ? { x: u.nose0 + l.flagCm, label: l.flagLabel || '' } : null });
-      ctx.save(); cam.apply(ctx, w, lh);
-      // ほかのレーンの生物をゴーストで重ねる (同じ地形のときだけ: スタート位置をそろえて描く)
-      if (this.showGhosts) for (const o of bodies) {
-        if (o === u || o.lane.env.terrain !== l.env.terrain) continue;
-        ctx.save(); ctx.translate(u.startX - o.startX, 0);
-        drawCreature(ctx, o, { ghost: o.lane.hue ?? 200, alpha: 0.22, eyes: false });
-        ctx.restore();
+      // 生き物はなめらかなキャンバスへ (このレーンの範囲だけ)
+      {
+        const O = this.O.ctx, oy = TOP + MAP + i * lh;
+        O.save(); O.beginPath(); O.rect(0, oy, w, lh); O.clip(); O.translate(0, oy);
+        // ほかのレーンの生物を影で重ねる (同じ地形のときだけ: スタート位置をそろえて描く)
+        if (this.showGhosts) for (const o of bodies) {
+          if (o === u || o.lane.env.terrain !== l.env.terrain) continue;
+          drawShadows(O, [o], cam, w, lh, { color: hueColor(o.lane.hue ?? 200, 2), alpha: 0.35, width: 1.2, dx: u.startX - o.startX });
+        }
+        drawBody(O, u, cam, w, lh, l.tint != null ? { tint: hueColor(l.tint, 2) } : {}); // Race Day: 点の輪をレーンの色に (動画と同じ)
+        O.restore();
       }
-      drawCreature(ctx, u, l.tint != null ? { tint: l.tint } : {}); // Race Day: 節点の輪をレーンの色に (動画と同じ)
-      ctx.restore();
       // 札: 左上に小さく。箱で塗らずに縁取りの文字で (後ろが透けて見える)。幅はレーンの半分まで
       const rank = l.rank || (bodies.length > 1 ? rankLabel(order.indexOf(u) + 1) : '');
       const dist = l.score ? l.score(u) : formatFitness(u.fitness(l.env.objective), l.env.objective);
