@@ -4,7 +4,6 @@
    ===================================================================== */
 import { groundY, NODE_R } from './sim.js';
 import { PAL, muscleColor, hueColor, checker, pixelDisc, dotSpace, toDot, fitCanvas } from './ui.js';
-import { hiCanvas, drawBody } from './smooth.js';
 
 export class Camera {
   constructor() { this.x = 0; this.y = 40; this.zoom = 2; }
@@ -254,15 +253,17 @@ export function drawWorld(ctx, cam, w, h, terrain, deco = {}) {
 }
 
 export function drawThumb(canvas, bp, o = {}) {
-  // サムネもなめらかに (生き物はドット絵にしない)
-  const { ctx, w, h } = hiCanvas(canvas), padX = o.pad ?? 30, padY = o.pad ?? 24;
+  const { ctx, w, h } = fitCanvas(canvas, { px: 2 }), padX = o.pad ?? 30, padY = o.pad ?? 24;
+  ctx.clearRect(0, 0, w + 8, h + 8);
   if (!bp.nodes.length) return;
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   for (const p of bp.nodes) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); }
   const cam = new Camera();
   cam.zoom = Math.min((w - padX) / Math.max(40, maxX - minX + 20), (h - padY) / Math.max(40, maxY - minY + 20));
   cam.x = (minX + maxX) / 2; cam.y = (minY + maxY) / 2;
+  ctx.save(); cam.apply(ctx, w, h);
   const b = staticBody(bp);
   b.ry = b.y; b.rx = b.x;
-  drawBody(ctx, b, cam, w, h, { eyes: true });
+  drawCreature(ctx, b, o.tint != null ? { tint: o.tint } : {});
+  ctx.restore();
 }
