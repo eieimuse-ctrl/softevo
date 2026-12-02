@@ -28,6 +28,8 @@ function raceOf(num) {
     distance: COURSES[num] ?? DEFAULT_DISTANCE, limit: 12, settings: {},
   };
 }
+/** 番号から回 (動画づくりの reel/race/make-top50.mjs も使う) */
+export const raceNo = num => raceOf(num);
 /** いまエントリーを受けつけている回 (締め切り前でいちばん近い回) */
 export function currentRace(now = Date.now()) {
   const k = Math.max(0, Math.ceil((now - FIRST_CLOSE) / WEEK));
