@@ -720,6 +720,7 @@ body.lab-details #screen-lab .lab-grid { max-width: 1400px; }
 .td-actions .btn { white-space: normal; padding: 10px 8px; }
 .td-actions .btn.gold { font-size: 16px; }
 .td-actions .btn:only-child { grid-column: 1 / -1; }
+.td-actions .btn.td-link { padding: 8px; font-size: 13px; }
 .home-today.td-loading .td-actions { min-height: 44px; }
 /* ページの中の劇場は、縦のスワイプでページがスクロールするように (ピンチとタップは劇場へ) */
 .th-stage canvas { touch-action: pan-y; }
