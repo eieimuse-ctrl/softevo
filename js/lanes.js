@@ -79,7 +79,7 @@ export class Lanes {
       cam.zoom = Z; cam.x += (tx - cam.x) * 0.2;
       if (this.t < 2) cam.x = tx;
       cam.y = groundY(this.env.terrain, cx) + (lh * 0.24) / Z;
-      drawWorld(ctx, cam, w, lh, this.env.terrain, { startX: u.nose0, record: { x: u.nose0 + this.flagCm } });
+      drawWorld(ctx, cam, w, lh, this.env.terrain, { startX: u.nose0, record: { x: u.nose0 + this.flagCm, label: `${this.flagCm / 100} m` } });
       ctx.save(); cam.apply(ctx, w, lh);
       drawCreature(ctx, u.c, { tint: u.r.hue ?? 200 });
       ctx.restore();

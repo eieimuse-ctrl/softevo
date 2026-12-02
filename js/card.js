@@ -41,7 +41,7 @@ export async function makeCard(o) {
   cam.zoom = Math.min(2.2, (LW * 0.55) / size);
   cam.x = sx / c.n;
   cam.y = groundY(o.env.terrain, cam.x) + (LH * 0.12) / cam.zoom;
-  drawWorld(lc, cam, LW, LH, o.env.terrain, { startX: n0, record: o.flagCm ? { x: n0 + o.flagCm } : null });
+  drawWorld(lc, cam, LW, LH, o.env.terrain, { startX: n0, record: o.flagCm ? { x: n0 + o.flagCm, label: `${o.flagCm / 100} m` } : null });
   lc.save(); cam.apply(lc, LW, LH); drawCreature(lc, c, { tint: o.hue ?? 45 }); lc.restore();
   // 上下の帯
   lc.fillStyle = PAL.ink; lc.fillRect(0, 0, LW, 92); lc.fillStyle = PAL.n4; lc.fillRect(0, 92, LW, 1);

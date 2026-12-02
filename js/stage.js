@@ -128,13 +128,13 @@ export class Stage {
   }
   /** 画角: スタートから先頭 (と残像) までを1画面に */
   aim(w, h, dt) {
+    // 先頭 (いちばん前の影) と、上位半分の影が入るように。それより広がったら先頭を追う (体が小さくなりすぎないように)
     let lo = this.startX - this.bodyW - 20, hi = this.startX + 40;
-    const scan = (x) => { for (let i = 0; i < x.length; i++) { if (x[i] > hi) hi = x[i]; if (x[i] < lo) lo = x[i]; } };
-    if (this.cur) for (const b of this.cur.bodies) scan(b.c.x);
-    if (this.idle) scan(this.idle.c.x);
-    for (const r of this.residue) for (const [x] of r.poses) scan(x);
+    const scan = (x, both) => { for (let i = 0; i < x.length; i++) { if (x[i] > hi) hi = x[i]; if (both && x[i] < lo) lo = x[i]; } };
+    if (this.cur) this.cur.bodies.forEach((b, k) => scan(b.c.x, k < 24));
+    if (this.idle) scan(this.idle.c.x, true);
     hi += 30; lo -= 10;
-    const zMax = Math.min((h * 0.42) / this.bodyH, w / (this.bodyW * 2.6), 3.2), zMin = w / 3000;
+    const zMax = Math.min((h * 0.42) / this.bodyH, w / (this.bodyW * 2.6), 3.2), zMin = zMax * 0.42;
     const z = Math.max(zMin, Math.min(zMax, (w * 0.94) / (hi - lo)));
     let x = (lo + hi) / 2;
     if ((hi - lo) * z > w) x = hi - (w * 0.47) / z;
@@ -149,7 +149,7 @@ export class Stage {
     if (this.bornT != null) return this.renderBorn(ctx, w, h);
     this.aim(w, h, dt);
     const cam = this.cam, C = this.cur;
-    drawWorld(ctx, cam, w, h, this.env.terrain, { startX: this.startX, record: this.flagCm ? { x: this.startX + this.flagCm } : null });
+    drawWorld(ctx, cam, w, h, this.env.terrain, { startX: this.startX, record: this.flagCm ? { x: this.startX + this.flagCm, label: `${this.flagCm / 100} m` } : null });
     ctx.save(); cam.apply(ctx, w, h);
     // 終わった世代の影 (古いほど暗い)
     const G = C ? C.s.gen : 0;
@@ -209,7 +209,7 @@ export class Stage {
     const t = Math.min(1, this.bornT);
     this.aim(w, h, null);
     const cam = this.cam;
-    drawWorld(ctx, cam, w, h, this.env.terrain, { startX: this.startX, record: this.flagCm ? { x: this.startX + this.flagCm } : null });
+    drawWorld(ctx, cam, w, h, this.env.terrain, { startX: this.startX, record: this.flagCm ? { x: this.startX + this.flagCm, label: `${this.flagCm / 100} m` } : null });
     const sk = this.sk, n = sk.n;
     const bones = [], mus = [];
     for (let e = 0; e < sk.ea.length; e++) (sk.isMuscle[e] ? mus : bones).push(e);
