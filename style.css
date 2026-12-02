@@ -726,3 +726,69 @@ body.lab-details #screen-lab .lab-grid { max-width: 1400px; }
 .vs-result .vs-hint { color: var(--gold); line-height: 1.5; }
 .ch-actions .ch-quick { flex: 1 1 100%; white-space: normal; }
 .cp-result .cp-hint { margin: 2px 0 0; font-size: 13px; color: var(--gold); line-height: 1.5; }
+
+/* ═══ 1本の道 (① 生まれる → ② 進化 → ③ 脳と筋肉 → ④ 勝負) ═══ */
+.jn-top .jn-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
+.jn-top .jn-title b { font-size: 22px; color: var(--gold); font-weight: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jn-steps { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 6px 8px; background: var(--ink); border-bottom: 2px solid var(--line); }
+.jn-steps button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; background: transparent; border: 2px solid var(--line); color: var(--n6); font: inherit; font-size: 12px; line-height: 1.2; cursor: pointer; min-width: 0; }
+.jn-steps button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.jn-steps button i { font-style: normal; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--n2); color: var(--n7); font-size: 12px; }
+.jn-steps button.done i { background: var(--t2); color: var(--ink); }
+.jn-steps button.done i::after { content: ''; }
+.jn-steps button.active { border-color: var(--gold); color: var(--gold); background: var(--n1); }
+.jn-steps button.active i { background: var(--gold); color: var(--ink); }
+.jn-body { width: 100%; max-width: 760px; margin: 0 auto; padding: 8px 10px 120px; display: flex; flex-direction: column; gap: 10px; }
+.jn-pane { display: flex; flex-direction: column; gap: 8px; position: relative; }
+.jn-stage { position: relative; height: clamp(300px, 46vh, 460px); background: var(--screen); border: 2px solid var(--line); overflow: hidden; }
+.jn-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; }
+.jn-stage-b { height: clamp(220px, 32vh, 340px); }
+.jn-stage-r { height: clamp(300px, 46vh, 460px); }
+.jn-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.jn-row b { font-size: 20px; color: var(--gold); font-weight: normal; }
+.jn-row small { font-size: 12px; color: var(--n7); }
+.jn-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.jn-ctl .seg { display: inline-flex; border: 2px solid var(--line); }
+.jn-ctl .seg button { background: transparent; border: 0; color: var(--n7); font: inherit; font-size: 13px; padding: 6px 10px; cursor: pointer; }
+.jn-ctl .seg button.active { background: var(--n3); color: var(--gold); }
+.jn-say { margin: 0; min-height: 4.8em; font-size: 14px; line-height: 1.6; color: var(--text); background: var(--panel); border: 2px solid var(--line); padding: 8px 10px; }
+.jn-strip canvas { display: block; width: 100%; height: 56px; }
+.jn-strip small { display: block; font-size: 11px; line-height: 1.5; margin-top: 2px; }
+.jn-chart canvas { display: block; width: 100%; height: 110px; }
+.jn-head { margin: 0; font-size: 13px; color: var(--n7); line-height: 1.5; }
+.jn-brainbox { height: clamp(300px, 44vh, 440px); }
+.jn-brainbox canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+.jn-wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+.jn-explain { position: relative; z-index: 3; background: var(--panel); border: 2px solid var(--line); padding: 8px 12px; font-size: 13.5px; line-height: 1.55; }
+#jn-evolve.is-born .jn-row, #jn-evolve.is-born .jn-ctl, #jn-evolve.is-born .jn-strip, #jn-evolve.is-born .jn-chart { display: none; }
+.jn-rule { margin: 0; font-size: 13px; color: var(--gold); line-height: 1.5; }
+.jn-stuck { margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; line-height: 1.5; color: var(--gold); }
+.jn-stuck span { flex: 1 1 220px; }
+#jn-race-res { scroll-margin-bottom: 96px; }
+.jn-explain b { display: block; font-size: 16px; font-weight: normal; color: var(--gold); margin-bottom: 4px; }
+.jn-explain p { margin: 4px 0; }
+.jn-explain .jn-tip { color: var(--accent); }
+.jn-slow { position: absolute; right: 8px; bottom: 8px; z-index: 3; }
+.jn-slow.active { background: var(--n3); color: var(--gold); }
+.jn-next { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 10px 12px max(10px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--ink) 30%); display: flex; justify-content: center; }
+.jn-next .btn { width: 100%; max-width: 736px; padding: 14px; font-size: 17px; white-space: normal; }
+.jn-more { grid-column: 1 / -1; }
+/* 広い画面: 脳 (左) → 体 (右) を横に並べて、命令の線が左から右へ流れるように */
+@media (min-width: 1000px) {
+  body[data-jn="brain"] .jn-body { max-width: 1240px; }
+  #jn-brain { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-areas: "head head" "brain stage" "brain explain"; grid-template-rows: auto auto 1fr; column-gap: 18px; row-gap: 8px; align-items: start; }
+  #jn-brain-head { grid-area: head; }
+  #jn-brain .jn-stage-b { grid-area: stage; height: clamp(260px, 42vh, 420px); }
+  #jn-explain { grid-area: explain; }
+  #jn-brain .jn-brainbox { grid-area: brain; height: clamp(440px, 72vh, 680px); }
+}
+#screen-jn .vs-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* もっと遊ぶ (1本の道のほかの遊び方) */
+.home-more { width: 100%; max-width: 720px; margin: 18px auto 32px; padding: 0 12px; box-sizing: border-box; }
+.home-more > summary { cursor: pointer; list-style: none; padding: 12px 14px; border: 2px dashed var(--line); color: var(--n7); font-size: 14px; line-height: 1.5; }
+.home-more > summary::-webkit-details-marker { display: none; }
+.home-more > summary::before { content: '▸ '; color: var(--gold); }
+.home-more[open] > summary::before { content: '▾ '; }
+.home-more > .home-list { padding-left: 0; padding-right: 0; }
+

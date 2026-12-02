@@ -93,9 +93,9 @@ export class NameHome {
         this.td.play({ kind: 'single', genome: g, env, ghosts: [], record: { x: x0 + flag, label: `${ch.goal} m` },
           score: u => (r.cross != null && u.t / FPS >= r.cross ? `${tag} · 🏁 ${r.cross.toFixed(2)} s` : `${tag} · ${genLabel(gen)} · ${fmtM(nose(u))}`) });
       },
-      actions: [
-        ['gold', tr('🏁 この生き物と勝負', '🏁 Race this creature'), () => this.hooks.raceIt({ kind: 'video', id: ch.id, name })],
-        ['ghost', tr('🏆 記録に挑戦', '🏆 Beat its record'), () => this.hooks.openChallenge(ch.id)]],
+      // 1本の道: 入口は下の名前の欄だけ (この生き物とは、あなたの生き物が育ったら ④ で勝負する)
+      q: tr(`あなたの名前の生き物は、${tag} に勝てる？`, `Can the creature from YOUR name beat ${tag}?`),
+      actions: [],
     };
   }
   /** Race Day の日: 動画と同じレース (顔ぶれ全員) */
@@ -105,11 +105,9 @@ export class NameHome {
     return {
       key: `r${race.id}`, lanes: true,
       tag: tr('🎬 今日の動画', "🎬 Today's video"), title: `Race Day #${+race.id}`, sub: tr(`${racers.length}体 · ${race.distance} m`, `${racers.length} racers · ${race.distance} m`),
-      cap: tr('動画と同じレースが、ここで走ります。あなたの生き物も並べて勝負できます', 'The same race as the video, running live. Put your creature in the lineup'),
+      cap: tr('動画と同じレースが、ここで走ります。顔ぶれとの勝負は下の「もっと遊ぶ」から', 'The same race as the video, running live. Race the lineup from "More ways to play" below'),
       play: () => { this.td.setRun(R.lanes[0].bp, R.lanes[0].layout); this.td.play({ kind: 'lanes', lanes: R.lanes, map: true, main: 0, top: 40 }); },
-      actions: [
-        ['gold', tr('🏁 顔ぶれと勝負', '🏁 Race the lineup'), () => this.hooks.raceIt({ kind: 'raceday', id: race.id })],
-        ['ghost', tr('📥 Race Day の画面へ', '📥 Race Day page'), () => this.hooks.openRace(race.id)]],
+      actions: [],
     };
   }
   /** 読めないとき: 見本 (名前 KAI の生き物) */
@@ -119,7 +117,7 @@ export class NameHome {
       key: 'kai', lanes: false, tag: tr('🧬 見本', '🧬 Example'), title: c.name, sub: tr('名前から生まれた生き物', 'Born from a name'),
       cap: tr(`${genLabel(EXAMPLE.gen)}で12秒に ${fmtM(EXAMPLE.dist)}。KAI と打つと、まったく同じ生き物が生まれます`, `${fmtM(EXAMPLE.dist)} in 12 s by gen ${EXAMPLE.gen}. Type KAI and the very same creature grows`),
       play: () => { this.td.setRun(c.bp, L); this.td.play({ kind: 'single', genome: b64ToF32(EXAMPLE.g), env: ENV, ghosts: [], score: u => `${c.name} · ${genLabel(EXAMPLE.gen)} · ${fmtM(nose(u))}` }); },
-      actions: [['gold', tr(`▶ ${c.name} を生まれさせる`, `▶ Grow ${c.name}`), () => this.hooks.openName({ name: c.name })]],
+      actions: [],
     };
   }
   paintHero(h) {
@@ -133,6 +131,8 @@ export class NameHome {
     const act = $('#td-actions');
     act.innerHTML = '';
     for (const [cls, label, fn] of h.actions) act.append(el('button', { class: `btn ${cls}`, type: 'button', onclick: fn }, label));
+    act.classList.toggle('hidden', !h.actions.length);
+    $('#home-q').textContent = h.q || tr('あなたの名前は何になる？', 'What does your name become?');
     this.hero = h;
     if (this.heroKey !== h.key || !this.td.main) { this.heroKey = h.key; requestAnimationFrame(() => h.play()); } // 同じ回なら走りを止めない
   }

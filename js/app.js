@@ -23,6 +23,7 @@ import { NameHome, validateName, findSavedName } from './name.js';
 import { normName } from './name-core.js';
 import { NAME_SETTINGS, MEASURE_CM, FIRST_GEN, metricText, liveMetric, headText, subText, shareCard } from './creature.js';
 import { VsUI, parseVsLink } from './vs.js';
+import { JourneyUI } from './journey.js';
 import { sizeError, RULES, fasterThan } from './challenge-core.js';
 import { initTrack, track } from './track.js';
 
@@ -35,6 +36,7 @@ function show(name) {
   if (screen === 'race' && name !== 'race') raceUI.leave();
   if (screen === 'lab' && name !== 'lab') cpClearURL();
   if (screen === 'vs' && name !== 'vs') vsUI.leave();
+  if (screen === 'jn' && name !== 'jn') { journey.leave(); cpClearURL(); }
   screen = name;
   $$('.screen').forEach(s => s.classList.toggle('active', s.id === `screen-${name}`));
   document.body.dataset.screen = name;
@@ -240,7 +242,8 @@ function initBuilderUI() {
     // 挑戦: 進化の種を記録しておく (blueprint + 種 で、あとから同じ進化をやり直して記録を確かめられる)
     if (buildCh) run.challenge = { ...(isRace(buildCh) ? { kind: 'race' } : {}), id: buildCh.id, goal: buildCh.goal, seed: (Math.random() * 2 ** 31) | 0, best: null, first: null };
     // 挑戦・Race Day は記録を追うので止めずに進める。ふだんの生き物は名前の生き物と同じく、第20世代の結果まで見せる
-    startLab(run, false, buildCh ? { mode: 'fast' } : { birth: 'design' });
+    if (buildCh) startLab(run, false, { mode: 'fast' });
+    else startJourney(run, false, {});
   });
   const pr = $('#presets');
   // おまかせ: 押すたびに別の体
@@ -336,7 +339,7 @@ function envOfSettings(s) {
 
 function saveCurrent(silent) {
   if (!lab.run || !lab.run.history.length) return;
-  if (lab.birth && lab.run.fromName) return; // 生まれるところを見せている間の名前の生き物は残さない (第20世代の結果で入る)
+  if ((lab.birth || lab.holdSave) && lab.run.fromName) return; // 生まれるところを見せている間の名前の生き物は残さない (第20世代の結果で入る)
   const d = serialize(lab.run);
   const ok = store.saveRun(d, metaOf(d));
   lab.lastSaveGen = d.gen;
@@ -347,7 +350,9 @@ function saveCurrent(silent) {
 function resumeRun(id, o = {}) {
   const d = store.loadRun(id);
   if (!d) return toast(tr('読み込めませんでした', "Couldn't load it"));
-  startLab(deserialize(d), true, o.run ? { mode: o.mode || 'fast' } : { paused: true });
+  const run = deserialize(d);
+  if (!run.challenge && !o.classic) { startJourney(run, true, { step: o.step || 'evolve', run: !!o.run }); return; }
+  startLab(run, true, o.run ? { mode: o.mode || 'fast' } : { paused: true });
 }
 
 // ════════════════════════════════════════════════════════════
@@ -384,7 +389,7 @@ const cladeChart = new CladeChart($('#clades'), {
 /** 生き物のページを開く。o: { birth: 'name'|'design' (生まれるところから見せる), paused: 止まったまま開く (マイ生物から), mode: 動き出す速さ } */
 function startLab(run, resumed = false, o = {}) {
   if (lab.worker) lab.worker.terminate();
-  lab.worker = null; lab.replaying = null;
+  lab.worker = null; lab.replaying = null; lab.full = false; lab.holdSave = false; lab.journey = false;
   run.layout = brainLayout(run.blueprint, run.settings);
   lab.run = run; lab.shown = null; lab.pinned = null; lab.view = 'best'; lab.waiting = false;
   lab.lastSaveGen = run.history.length ? run.history[run.history.length - 1].gen : 0;
@@ -400,6 +405,17 @@ function startLab(run, resumed = false, o = {}) {
   Object.keys(lab.dirty).forEach(k => { lab.dirty[k] = true; });
 
   if (!resumed) addJournal(0, '🥚', run.fromName ? [`名前「${run.name}」から誕生。ランダムな脳で進化が始まる`, `Born from the name "${run.name}". Evolution starts from a random brain`] : [`「${run.name}」誕生。ランダムな脳で進化が始まる`, `"${run.name}" is born. Evolution starts from a random brain`], true, 'start');
+  if (o.journey) {
+    // 1本の道: 見せ方は journey.js。Worker は「進化を続ける」まで作らない (続きの生き物のやり直しを無駄にしない)
+    lab.birth = null; lab.journey = true; lab.view = 'journey'; lab.mode = 'pause';
+    lab.holdSave = !resumed && !!run.fromName;
+    document.body.classList.remove('ch-run');
+    show('jn');
+    cpSetURL();
+    journey.open(run, { birth: !resumed, step: o.step });
+    if (o.run) journey.resumeEvolve(true);
+    return;
+  }
   lab.birth = o.birth ? { phase: 'born', kind: o.birth, clock: 0, t0: 0, vgen: 0, shown: -1, cur: null, replayAt: -9 } : null;
   document.body.classList.toggle('ch-run', !!run.challenge);
   updateChBar();
@@ -435,7 +451,7 @@ function startWorker(run, resumed) {
   w.onerror = e => { console.error(e); toast(tr('進化エンジンでエラーが発生しました', 'The evolution engine hit an error')); };
   const last = run.history[run.history.length - 1];
   const lastWithG = [...run.history].reverse().find(e => e.g);
-  const opts = { seed: (Math.random() * 2 ** 31) | 0 };
+  const opts = { seed: (Math.random() * 2 ** 31) | 0, full: !!lab.full };
   if (run.challenge) {
     opts.seed = run.challenge.seed;
     opts.challenge = run.challenge.goal * 100;
@@ -467,7 +483,7 @@ function setMode(mode) {
   if (mode === 'watch' && lab.birth) mode = 'fast'; // 生まれるところを見せている間は、見せ方の時計が劇場を動かす
   if (mode !== 'pause') ensureWorker();
   // 観察モード = 1世代ずつ再生と同期するので、劇場は「最新」に (ほかの見せ方のままだと進化が進まない)
-  if (mode === 'watch' && lab.view !== 'live' && !lab.birth) setView('live');
+  if (mode === 'watch' && lab.view !== 'live' && lab.view !== 'journey' && !lab.birth) setView('live');
   lab.mode = mode;
   if (mode !== 'pause') lab.lastRunMode = mode;
   $$('#evo-mode button').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
@@ -551,6 +567,7 @@ function onGen(s) {
   if (!lab.birth && lab.view === 'live' && (!theater.main || lab.waiting)) { lab.waiting = false; playGen(e); }
   if (!lab.birth && lab.view === 'best' && !theater.main) cpPlayBest();
   if (s.gen - lab.lastSaveGen >= 25) saveCurrent(true);
+  if (lab.journey) journey.onGen(s);
 }
 
 // ─── 挑戦: 毎世代のチャンピオンの旗までのタイム ───
@@ -1215,7 +1232,10 @@ function initLabUI() {
     $$('.pane').forEach(p => p.classList.toggle('active', p.dataset.pane === lab.tab));
     Object.keys(lab.dirty).forEach(k => { lab.dirty[k] = true; });
   }));
-  $('#lab-home').addEventListener('click', () => { closeLabWorker(); show('home'); });
+  $('#lab-home').addEventListener('click', () => {
+    if (lab.journey && lab.run && !lab.run.challenge) { pauseLab().then(() => { saveCurrent(true); lab.view = 'journey'; show('jn'); cpSetURL(); journey.backFromLab(); }); return; }
+    closeLabWorker(); show('home');
+  });
   $('#lab-save').addEventListener('click', () => saveCurrent(false));
   $('#lab-menu').addEventListener('click', e => {
     const m = $('#lab-menu-pop');
@@ -1263,6 +1283,7 @@ function frame(t) {
   if (screen === 'challenge') guarded('challenge', () => chUI.frame(dt));
   if (screen === 'race') guarded('race', () => raceUI.frame(dt));
   if (screen === 'vs') guarded('vs', () => vsUI.frame(dt));
+  if (screen === 'jn') guarded('jn', () => journey.frame(dt));
   if (screen === 'lab' && lab.run) guarded('lab', () => labFrame(dt, t));
 }
 function labFrame(dt, t) {
@@ -1294,27 +1315,25 @@ function labFrame(dt, t) {
 function showHelp() {
   infoDialog(tr('SoftEvo の遊び方', 'How to play Softevo'), tr(`
     <ol class="help">
-      <li><b>🎬 動画の生き物</b> — ホームのいちばん上に、最新の動画の生き物が走っています。<b>🏁 この生き物と勝負</b>で、あなたの名前の生き物 (またはマイ生物) と並べて走れます。</li>
-      <li><b>🧬 名前を打つ</b> — 名前から体が生まれ、その場で進化して歩き出します (第20世代まで20秒ほど)。同じ名前なら、だれの端末でも同じ生き物。マイ生物に入ります。</li>
-      <li><b>⏱ 12秒の勝負</b> — どの走りも12秒 (劇場の上に残り時間)。旗のある勝負は、旗まで何秒で着くか。</li>
-      <li><b>▶ 育てる</b> — 進化を続けると、たいていもっと遠くへ歩けるようになります。何十世代も伸びないときは、体の限界かも (✏ 改造で脚や筋肉を足すか、ほかの名前で)。</li>
-      <li><b>🏁 勝負</b> — 友だちの名前 (あなたと同じ世代まで育てる)・動画の生き物・Race Day の顔ぶれ・マイ生物と。<b>📤 シェア</b>すると、開いた人も同じ勝負を見て、自分の名前で挑戦できます。</li>
-      <li><b>🏆 記録に挑戦</b> — 動画の生き物の体を改造するか自分で設計して、動画と同じ決まりで進化させ、ランキングへ。Race Day はレーサーをつくって次回にエントリー。</li>
+      <li><b>🎬 動画の生き物</b> — ホームのいちばん上に、最新の動画の生き物が走っています。<b>あなたの名前の生き物は、これに勝てる？</b></li>
+      <li><b>① 生まれる</b> — 名前を打つと、名前から体が生まれます。同じ名前なら、だれの端末でも同じ生き物。脳はまだでたらめで、ちっとも歩けません。</li>
+      <li><b>② 進化 (48体の影)</b> — 同じ体が48体、脳だけちがう影になって同時に12秒走ります。遠くまで行った体ほど子どもを多く残し (白)、上位は金色でそのまま残り、残せなかった体は赤く消えます。これをくり返すと歩き方が育ちます。<b>⏩ 早送り</b>で第20世代まで一気に。何十世代も伸びないときは体の限界かも (✏ 体を改造)。</li>
+      <li><b>③ 脳と筋肉</b> — いちばんの脳が体を動かす様子を、脳の図と同時に。<b>① 感覚</b> (リズム・地面にふれている点・傾き・筋肉の伸び) → <b>② 考える細胞</b> → <b>③ 筋肉への命令</b> (縮め / 伸ばせ)。筋肉をタップすると、その命令がどの感覚から来ているかが光ります。</li>
+      <li><b>④ 勝負</b> — 動画の生き物と、同じ旗・同じ12秒で。負けたら ② にもどってもっと進化。勝ったら <b>📤 シェア</b> (開いた人も同じ勝負を見て、自分の名前で挑戦できます)。</li>
+      <li><b>もっと遊ぶ</b> — ホームの下に: 記録に挑戦とランキング・Race Day・友だちの名前と勝負・かけっこ (6体まで)・オンライン。</li>
+      <li><b>🔬 研究室</b> — グラフ・系統・物語・環境の変更・脳の手術 (🔪ノックアウト) など、くわしい道具。</li>
       <li><b>✏ 体を設計・改造</b> — ノード(●)を置き、<span class="bone">骨</span>(硬い棒)と<span class="muscle">筋肉</span>(伸び縮みする)でつなぐ。左右対称モードで簡単に。<b>🎲 おまかせ</b>なら押すたびにちがう体。</li>
-      <li><b>🔬 くわしく見る</b> — 生き物のページの下に、観察の道具: 世代ごとの再生とゴースト (同世代のライバル)・脳 (ニューロンや筋肉をタップ、🔪ノックアウトの「手術」)・推移グラフ・パレード・歩容図・系統・物語・環境の変更。</li>
-      <li><b>🏃 かけっこ・🌐 オンライン</b> — 6体まで並べて (好きな世代・道場の師範・地形も)。公開した生き物は、だれでも一緒に走れます。</li>
     </ol>
     <p class="dim">進化は自動保存されます (25世代ごと・止めた時・画面を離れた時)。ホームから書き出したファイルは、他の端末で読み込めます。言語は ⚙ 設定 で切り替えられます。</p>`, `
     <ol class="help">
-      <li><b>🎬 The creature from the video</b> — the latest video's creature runs at the top of the home screen. <b>🏁 Race this creature</b> with the creature born from your name (or one of yours).</li>
-      <li><b>🧬 Type a name</b> — a body grows from it and evolution teaches it to walk, right there (about 20 seconds to gen 20). Same name, same creature on anyone's phone. It lands in My creatures.</li>
-      <li><b>⏱ 12-second runs</b> — every run lasts 12 seconds (the time left shows above the stage). With a flag, it's how fast you get there.</li>
-      <li><b>▶ Evolve more</b> — keep evolving and it usually walks farther. Stuck for dozens of generations? The body may be at its limit: add a leg or a muscle with ✏ Edit body, or try another name.</li>
-      <li><b>🏁 Race</b> — a friend's name (grown to your generation), the video creatures, the Race Day lineup or your own creatures. <b>📤 Share</b> the race: whoever opens it sees the same race and can try their own name.</li>
-      <li><b>🏆 Beat the record</b> — remix the video creature's body or design your own, evolve it under the video's rules, and get on the ranking. For Race Day, build a racer and enter the next one.</li>
+      <li><b>🎬 The creature from the video</b> — the latest video's creature runs at the top of the home screen. <b>Can the creature from YOUR name beat it?</b></li>
+      <li><b>① Born</b> — type a name and a body grows from it. Same name, same creature on anyone's phone. Its brain is still random, so it can't walk yet.</li>
+      <li><b>② Evolve (48 shadows)</b> — 48 copies of the body, each with a different brain, run for 12 seconds at once as shadows. The farther one goes, the more children it leaves (white); the top ones stay as they are (gold) and the ones with no children fade out in red. Repeat, and a way of walking grows. <b>⏩ Skip ahead</b> jumps to gen 20. Stuck for dozens of generations? The body may be at its limit (✏ Edit body).</li>
+      <li><b>③ Brain & muscles</b> — the best brain moving the body, with the brain drawn beside it: <b>① senses</b> (rhythm, which points touch the ground, tilt, muscle stretch) → <b>② thinking cells</b> → <b>③ commands to the muscles</b> (contract / stretch). Tap a muscle to light up which senses its command comes from.</li>
+      <li><b>④ Race</b> — against the video creature, same flag, same 12 seconds. Lose, and go back to ② to evolve more. Win, and <b>📤 Share</b> it (whoever opens it sees the same race and can try their own name).</li>
+      <li><b>More ways to play</b> — below on the home screen: records & rankings, Race Day, racing a friend's name, the line-up race (up to 6) and online.</li>
+      <li><b>🔬 Lab</b> — charts, lineages, the story, changing the world and brain surgery (🔪 knock-outs): the close-up tools.</li>
       <li><b>✏ Design or edit a body</b> — place nodes (●) and connect them with <span class="bone">bones</span> (stiff rods) and <span class="muscle">muscles</span> (they stretch and contract). Mirror mode makes it easy. <b>🎲 Random</b> gives you a new body every tap.</li>
-      <li><b>🔬 Look closer</b> — the observation tools under the creature page: replay any generation with ghosts (its rivals), the brain (tap a neuron or a muscle, 🔪 knock-out surgery), charts, the parade, the gait chart, lineages, the story and the world.</li>
-      <li><b>🏃 Line-up race · 🌐 Online</b> — line up to 6 (any generation, the dojo masters, any terrain). Publish a creature and anyone can race it.</li>
     </ol>
     <p class="dim">Evolution saves automatically (every 25 generations, when you pause, and when you leave). Files exported from the home screen can be imported on other devices. Switch the language in ⚙ Settings.</p>`));
 }
@@ -1410,6 +1429,7 @@ function openRace(q, opts = {}) { closeLabWorker(); raceUI.open(q, opts); show('
 // ════════════════════════════════════════════════════════════
 const vsUI = new VsUI({
   back: from => {
+    if (from === 'jn' && lab.run && lab.journey) { show('jn'); cpSetURL(); journey.backFromLab(); return; }
     if (from === 'lab' && lab.run) { show('lab'); cpSetURL(); cpPlayBest(); cpRenderResult(); return; }
     if (from === 'challenge' || from === 'race') { show(from); return; } // 挑戦・Race Day の画面から来たら、そこへ戻る
     show('home');
@@ -1419,8 +1439,8 @@ const vsUI = new VsUI({
   openRace: id => openRace(id),
   // 負けた → もっと育てる: 生き物のページで、すぐ進化を続ける (止めたままの Worker があればそのまま)
   evolve: id => {
-    if (lab.run && lab.run.id === id) { show('lab'); cpSetURL(); cpPlayBest(); if (lab.mode === 'pause') cpToggleGrow(); else cpRenderResult(); window.scrollTo({ top: 0 }); return; }
-    resumeRun(id, { run: true });
+    if (lab.run && lab.run.id === id && lab.journey) { show('jn'); cpSetURL(); journey.go('evolve', true); journey.resumeEvolve(true); return; }
+    resumeRun(id, { run: true, step: 'evolve' });
   },
   arena: runId => {
     const c = runId && arena.candidates().find(x => x.id === runId);
@@ -1430,6 +1450,35 @@ const vsUI = new VsUI({
 });
 function openVs(o = {}) { show('vs'); vsUI.open(o); }
 
+// ════════════════════════════════════════════════════════════
+//  1本の道 (① 生まれる → ② 進化 → ③ 脳と筋肉 → ④ 勝負)
+// ════════════════════════════════════════════════════════════
+function startJourney(run, resumed, o = {}) { startLab(run, resumed, { journey: true, step: o.step, run: o.run }); }
+const journey = new JourneyUI({
+  watch: () => { lab.full = true; ensureWorker(); lab.worker.postMessage({ type: 'full', on: true }); setMode('watch'); },
+  pause: () => { if (lab.worker && lab.mode !== 'pause') setMode('pause'); },
+  grant: () => { if (lab.worker) lab.worker.postMessage({ type: 'grant' }); },
+  fast: gen => { lab.full = false; ensureWorker(); lab.worker.postMessage({ type: 'full', on: false }); lab.worker.postMessage({ type: 'until', gen }); setMode('fast'); },
+  best: () => (lab.run ? cpBest(lab.run) : null),
+  bestAt: g => (lab.run ? cpBestAt(g) : null),
+  birthDone: () => {
+    lab.holdSave = false;
+    saveCurrent(true);
+    const run = lab.run;
+    if (run && store.listRuns().some(m => m.id === run.id)) toast(tr(`📥 ${run.name} をマイ生物に入れました`, `📥 ${run.name} is in My creatures now`));
+  },
+  goHome: () => { journey.leave(); closeLabWorker(); show('home'); },
+  openLab: () => {
+    journey.leave();
+    pauseLab().then(() => {
+      lab.view = 'best';
+      show('lab'); cpHeader(); cpRenderResult(); cpRenderStats(); cpPlayBest(); cpSetURL();
+      if (!cp.details) cpSetDetails(true, false);
+    });
+  },
+  openVs: o => { journey.leave(); pauseLab().then(() => { saveCurrent(true); openVs(o); }); },
+  edit: () => { journey.leave(); pauseLab().then(() => cpEdit()); },
+});
 const nameHome = new NameHome({
   openName: o => openName(o),
   openChallenge: id => openChallenge(id),
@@ -1463,12 +1512,12 @@ function openName(opts = {}) {
   const v = validateName(opts.name);
   if (v.err) { goHome({ err: v.err, prefill: opts.name || '' }); return; }
   const saved = findSavedName(v.c.key);
-  if (saved) { startLab(deserialize(saved), true, { paused: true }); return; }
+  if (saved) { startJourney(deserialize(saved), true, { step: opts.step || 'evolve', run: !!opts.run }); return; }
   const c = v.c, run = newRun(c.bp, c.name, NAME_SETTINGS);
   run.seed = c.evoSeed;
   run.fromName = { name: c.name, key: c.key, seed: c.seed, try: c.try };
   track('m'); // どのリンクから来た人が名前の生き物をつくったか (匿名)
-  startLab(run, false, { birth: 'name' });
+  startJourney(run, false, {});
 }
 /** ホームの「Race Day」: 公開済みのレースを新しい順に */
 async function renderHomeRaces() {
@@ -1521,4 +1570,4 @@ function init() {
 }
 init();
 // デバッグ用
-window.__builder = builder; window.__bv = brainView; window.__lab = lab; window.__arena = arena; window.__cp = cp; window.__vs = vsUI; window.__home = nameHome;
+window.__builder = builder; window.__bv = brainView; window.__lab = lab; window.__arena = arena; window.__cp = cp; window.__vs = vsUI; window.__home = nameHome; window.__jn = journey;

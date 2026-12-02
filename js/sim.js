@@ -439,6 +439,8 @@ export function evaluate(bp, layout, genome, env, opts = {}) {
     }
   }
   const res = { fitness: c.fitness(env.objective), distance: c.distance(), height: c.maxH };
+  // 走り終えた姿 (画面の「残像」用。計算には使わない)
+  if (opts.pose) res.pose = { x: Float32Array.from(c.x), y: Float32Array.from(c.y), broken: c.broken };
   if (rec) {
     const T = Math.max(1, steps - FPS - 1), sig = [];
     for (let j = 0; j < M; j++) {

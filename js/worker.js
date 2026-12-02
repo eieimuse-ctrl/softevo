@@ -30,6 +30,7 @@ function tick() {
     const transfer = [s.champ.genome.buffer];
     if (s.champ.parentGenome) transfer.push(s.champ.parentGenome.buffer);
     for (const t of s.top) transfer.push(t.genome.buffer);
+    if (s.pop) for (const p of s.pop) { transfer.push(p.g.buffer); if (p.pose) transfer.push(p.pose.x.buffer, p.pose.y.buffer); }
     postMessage({ type: 'gen', s }, transfer);
     if (until != null && s.gen >= until) { until = null; mode = 'pause'; postMessage({ type: 'mode', mode }); break; }
   } while (mode === 'fast' && performance.now() - t0 < 30);
@@ -47,6 +48,7 @@ onmessage = (ev) => {
       const o = m.opts || {};
       evo = new Evolver(m.blueprint, m.settings, o);
       flagCm = o.challenge != null ? o.challenge : null;
+      evo.full = !!o.full; // 画面に「影」(集団の全員) を出すとき
       // 挑戦の続きから: 同じ種で第0世代からやり直して、保存した世代まで黙って進める (決定論なので同じ集団に戻る)。
       // こうすると「blueprint + 種」で記録をあとから確かめられる形のまま続けられる
       const n = o.replay | 0;
@@ -65,6 +67,9 @@ onmessage = (ev) => {
       schedule();
       // 受け取ったと返す。これより前に計算していた世代の結果は、もう送り終わっている
       postMessage({ type: 'mode', mode });
+      break;
+    case 'full': // 集団の全員を送るか (影を見せている間だけ。高速で回すときは送らない)
+      if (evo) evo.full = !!m.on;
       break;
     case 'until':
       until = m.gen == null ? null : m.gen;
