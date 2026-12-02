@@ -137,6 +137,65 @@ select { font-size: 14px; padding: 8px; }
 .bd-list .cut { text-align: center; color: var(--gold); font-size: 12px; padding: 8px 0; }
 .bd-list .empty { color: var(--dim); padding: 24px; text-align: center; border: 2px dashed var(--line); }
 
+/* ─── 体を設計する ─── */
+.build-cta { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; margin-top: 4px; border-style: dashed; }
+.build-cta b { font-size: 16px; color: var(--white); }
+.build-cta small { font-size: 12px; color: var(--n6); }
+.bl-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
+.seg { display: inline-flex; background: var(--ink); border: 2px solid var(--line); padding: 2px; gap: 2px; }
+.seg button { background: transparent; border: none; border-radius: 0; padding: 6px 10px; font-size: 14px; color: var(--n6); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.seg button.active { background: var(--accent); color: var(--ink); }
+.bl-seg { flex: 1 1 auto; }
+.bl-seg button { flex: 1; justify-content: center; }
+.bl-acts { display: flex; gap: 4px; }
+.bl-acts .btn { min-width: 38px; }
+.bl-acts .btn.on { border-color: var(--g1); color: var(--gold); }
+.ti { font-style: normal; display: inline-block; width: 16px; text-align: center; }
+.ti-node::before { content: ''; display: inline-block; width: 10px; height: 10px; border: 2px solid var(--n7); background: var(--n2); vertical-align: -1px; }
+.ti-bone::before { content: ''; display: inline-block; width: 16px; height: 4px; background: var(--n7); vertical-align: 3px; }
+.ti-muscle::before { content: ''; display: inline-block; width: 16px; height: 4px; background: var(--p2); vertical-align: 3px; }
+.seg button.active .ti-node::before { border-color: var(--ink); }
+.seg button.active .ti-bone::before, .seg button.active .ti-muscle::before { background: var(--ink); }
+.stage.build { height: clamp(300px, 52vh, 520px); }
+.stage.build canvas { touch-action: none; }
+.bl-presets { position: absolute; left: 6px; right: 6px; top: 6px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0 4px 4px 0; }
+.bl-presets::-webkit-scrollbar { display: none; }
+.chip-btn { flex: none; background: var(--panel2); border: 2px solid var(--ink); border-radius: 0; padding: 4px 9px; font-size: 13px; white-space: nowrap; box-shadow: inset -2px -2px 0 var(--n1), inset 2px 2px 0 var(--n5); }
+.chip-btn:active { transform: translate(1px, 1px); }
+.chip-btn.dice { background: var(--gold); color: var(--ink); box-shadow: inset -2px -2px 0 var(--g1), inset 2px 2px 0 var(--g3); }
+.bl-hint { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); margin: 0; background: var(--ink); border: 2px solid var(--line); padding: 5px 10px; font-size: 13px; line-height: 1.45; width: max-content; max-width: calc(100% - 20px); text-align: center; pointer-events: none; opacity: 0; box-shadow: 3px 3px 0 var(--ink); }
+.bl-hint.show { opacity: 1; }
+.bl-hint.warn { border-color: var(--danger); color: #ffc2ca; }
+.bl-stats { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 14px; color: var(--n7); }
+.bl-stats .bone { color: var(--n7); } .bl-stats .mus { color: var(--p2); } .bl-stats .sz { color: var(--n6); font-size: 13px; } .bl-stats .sz.over { color: var(--danger); }
+.bl-label { font-size: 13px; color: var(--n7); margin-bottom: -6px; }
+.bl-go { display: flex; gap: 8px; }
+.bl-go .btn.big { flex: 1; }
+
+/* ─── 🧠 脳を見る (育てる画面の上に重ねる) ─── */
+.stage-btn { position: absolute; right: 8px; bottom: 8px; z-index: 2; background: var(--ink); color: var(--gold); border: 2px solid var(--g1); padding: 6px 10px; font-size: 14px; box-shadow: 3px 3px 0 var(--ink); }
+.stage-btn:active { transform: translate(2px, 2px); box-shadow: none; }
+.stage-btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+.sheet { position: fixed; inset: 0; z-index: 50; background: var(--bg); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; }
+body.sheet-open { overflow: hidden; }
+.br-head { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; color: var(--n7); }
+.stage.br-run { height: clamp(190px, 30vh, 300px); }
+.br-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+.br-chips { display: contents; }
+.chip { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 2px solid var(--line); padding: 4px 8px; font-size: 13px; }
+.chip i { width: 10px; height: 10px; }
+.chip.on { border-color: var(--gold); background: var(--n3); color: var(--white); }
+.br-pick #br-slow { margin-left: auto; }
+.br-say { background: var(--panel); border: 2px solid var(--line); padding: 8px 10px; min-height: 7.5em; }
+.br-say-t { display: block; font-size: 16px; margin-bottom: 4px; }
+.br-say ul { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.65; }
+.br-say li::marker { color: var(--accent); }
+.br-now { margin: 4px 0 0; font-size: 13px; color: var(--gold); font-variant-numeric: tabular-nums; }
+.br-now:empty { display: none; }
+.br-legend { margin: 0; font-size: 12px; line-height: 1.6; color: var(--n6); }
+.br-legend b { color: var(--white); }
+.br-legend .o { color: var(--o2); } .br-legend .b { color: var(--b2); }
+
 /* ─── モーダル・お知らせ ─── */
 .modal-back { position: fixed; inset: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect width='2' height='2' fill='%2305060e'/%3E%3Crect x='2' y='2' width='2' height='2' fill='%2305060e'/%3E%3C/svg%3E"); z-index: 100; display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); }
 .modal { background: var(--panel); border: 2px solid var(--line); outline: 2px solid var(--ink); padding: 0 18px 18px; width: min(420px, 100%); box-shadow: 8px 8px 0 var(--ink); }
@@ -153,6 +212,10 @@ select { font-size: 14px; padding: 8px; }
 #toast { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 64px); transform: translateX(-50%); background: var(--ink); border: 2px solid var(--accent); outline: 2px solid var(--ink); padding: 8px 16px; font-size: 14px; opacity: 0; pointer-events: none; z-index: 200; max-width: calc(100% - 32px); text-align: center; box-shadow: 4px 4px 0 var(--ink); }
 #toast.show { opacity: 1; }
 
+@media (max-width: 359px) {
+  .seg button { padding: 6px 5px; gap: 3px; font-size: 13px; }
+  .bl-acts .btn { min-width: 34px; padding: 5px 7px; }
+}
 @media (min-width: 900px) {
   .wrap { max-width: 680px; }
   .stage.grow { height: clamp(340px, 50vh, 520px); }
