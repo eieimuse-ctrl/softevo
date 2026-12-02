@@ -20,8 +20,10 @@ const SLOW_GENS = 3;
 
 export class Grow {
   /**
-   * hooks: { race(), board() → { rows } | null, myEntry() → { name, gen, cross, dist } | null,
-   *          save(c, state), enter(c, best, form) → Promise, share(c, best), openBoard(), back() }
+   * hooks: { race(), board() → { rows } | null, myEntry() → { name, cid, gen, cross, dist } | null,
+   *          save(c, state), enter(c, best, form) → Promise, share(c, best), openBoard(), back(),
+   *          openBrain() (🧠 脳を見る), edit(c) (設計した体を作りなおす) }
+   * c: { name, key, bp, evoSeed, cid, design? }。エントリー中かどうかは cid (体 + 進化の種) で見分ける
    */
   constructor(hooks) {
     this.h = hooks;
@@ -33,6 +35,8 @@ export class Grow {
     $('#gw-share').addEventListener('click', () => this.best && this.h.share(this.c, this.best));
     $('#gw-board').addEventListener('click', () => this.h.openBoard());
     $('#gw-back').addEventListener('click', () => this.h.back());
+    $('#gw-brain').addEventListener('click', () => { if (this.best) this.h.openBrain(); });
+    $('#gw-edit').addEventListener('click', () => this.c && this.h.edit(this.c));
     $('#gw-form').addEventListener('submit', e => { e.preventDefault(); this.doEnter(); });
     document.addEventListener('visibilitychange', () => { if (this.w) { this.applyMode(); if (document.hidden) this.save(); } });
   }
@@ -51,9 +55,10 @@ export class Grow {
     this.userPaused = false; this.slow = !saved; this.userSlow = false;
     this.q = []; this.snapA = null; this.wantSnap = false; this.pending = null; this.ready = false; this.lastShown = null; this.lastSave = this.gen;
     this.lastPush = 0;
-    this.stage.setCreature(c.bp, this.layout, this.env, this.flagCm, c.name);
+    this.stage.setCreature(c.bp, this.layout, this.env, this.flagCm, c.name, { design: c.design });
     this.stage.speed = 2;
-    $('#gw-name').textContent = c.name;
+    $('#gw-name').textContent = c.design ? `✏ ${c.name}` : c.name;
+    $('#gw-edit').classList.toggle('hidden', !c.design);
     $('#gw-form').classList.add('hidden');
     const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
     this.w = w;
@@ -73,7 +78,7 @@ export class Grow {
   /** エントリー中の生き物なら、速くなった記録を自動でランキングへ (40秒に1回まで・閉じるときも) */
   autoPush(force = false) {
     const E = this.h.myEntry(), b = this.best;
-    if (!E || !b || E.name !== this.c.name || b.gen === E.gen || !fasterThan(b, E)) return;
+    if (!E || !b || E.cid !== this.c.cid || b.gen === E.gen || !fasterThan(b, E)) return;
     if (!force && performance.now() - this.lastPush < 40e3) return;
     this.lastPush = performance.now();
     this.h.enter(this.c, b, {}, true).then(() => this.renderEntry()).catch(e => console.warn('[softevo] auto update', e));
@@ -167,7 +172,7 @@ export class Grow {
   }
 
   // ─── 画面 ───
-  renderAll() { this.renderInfo(); this.renderCtl(); this.renderEntry(); this.renderChart(); this.say(); }
+  renderAll() { this.renderInfo(); this.renderCtl(); this.renderEntry(); this.renderChart(); this.say(); $('#gw-brain').disabled = !this.best; }
   renderInfo() {
     const g = Math.max(0, this.gen);
     $('#gw-gen').textContent = this.done ? tr(`${genLabel(MAX_GEN)} · 完成！`, `Gen ${MAX_GEN} · complete!`) : this.gen < 0 ? tr('生まれたところ', 'Just born') : tr(`進化: ${genLabel(g)} / ${MAX_GEN}`, `Evolving: gen ${g} / ${MAX_GEN}`);
@@ -190,9 +195,9 @@ export class Grow {
   say() {
     const box = $('#gw-say'), C = this.stage.cur;
     let t;
-    if (this.stage.bornT != null) t = tr('名前から体ができていきます。脳はまだでたらめで、ちっとも歩けません', 'A body grows from the name. Its brain is random — it can\'t walk yet');
+    if (this.stage.bornT != null) t = this.c.design ? tr('あなたの設計した体ができていきます。脳はまだでたらめで、ちっとも歩けません', 'Your design comes to life. Its brain is random — it can\'t walk yet') : tr('名前から体ができていきます。脳はまだでたらめで、ちっとも歩けません', 'A body grows from the name. Its brain is random — it can\'t walk yet');
     else if (!this.ready && this.stage.banner) t = tr('前に育てたところまで、同じ進化をやり直しています', 'Replaying the same evolution up to where you left off');
-    else if (this.done) t = tr(`${genLabel(MAX_GEN)}で完成！ もっと上をねらうなら、ほかの名前でも試してみよう (名前ごとに体が変わる)`, `Complete at gen ${MAX_GEN}! To climb higher, try another name (every name grows a different body)`);
+    else if (this.done) t = this.c.design ? tr(`${genLabel(MAX_GEN)}で完成！ もっと上をねらうなら、✏ で体を作りなおしてみよう`, `Complete at gen ${MAX_GEN}! To climb higher, rework the body with ✏`) : tr(`${genLabel(MAX_GEN)}で完成！ もっと上をねらうなら、ほかの名前でも試してみよう (名前ごとに体が変わる)`, `Complete at gen ${MAX_GEN}! To climb higher, try another name (every name grows a different body)`);
     else if (this.userPaused) t = tr('止まっています。影は最後の世代のくり返し', 'Paused. The shadows replay the last generation');
     else if (C && C.phase !== 'run') t = tr(`選ばれる: 遠くまで進んだ体ほど子どもを多く残す (白く光る)。金色の${C.s.elites || 3}体はそのまま次へ。赤い影は消える`, `Selection: the farther a body got, the more children it leaves (white). The ${C.s.elites || 3} gold ones go on unchanged. Red ones are gone`);
     else if (C && C.s.gen === 0) t = tr('同じ体が48体。ちがうのは脳だけ (まだでたらめ)。12秒でどこまで進める？', '48 copies of the same body. Only the brains differ — all random. How far can each get in 12 s?');
@@ -209,7 +214,7 @@ export class Grow {
     if (!b) { rk.textContent = tr('最初の12秒が終わると、順位が出ます', 'Your rank shows after the first 12 seconds'); btn.textContent = tr('🏁 エントリー (1世代走ってから)', '🏁 Enter (after one generation)'); btn.disabled = true; btn.className = 'btn gold big'; return; }
     btn.disabled = false;
     const rows = B ? B.rows : null;
-    const entered = E && E.name === this.c.name;
+    const entered = E && E.cid === this.c.cid;
     if (rows) {
       const r = rankFor(rows, b), total = rows.filter(x => !x.mine).length + 1, inTop = r <= TOP;
       rk.innerHTML = '';
@@ -218,7 +223,8 @@ export class Grow {
     } else rk.textContent = tr('ランキングを読み込んでいます…', 'Loading the ranking…');
     if (!entered) {
       btn.textContent = tr(`🏁 ${raceTitle(race)} にエントリー`, `🏁 Enter ${raceTitle(race)}`); btn.className = 'btn gold big';
-      if (E) note.textContent = tr(`いまは ${E.name || tr('ほかの生き物', 'another creature')} でエントリー中。エントリーできるのは1人1体なので、この生き物に入れ替わります`, `You're entered with ${E.name || 'another creature'}. One creature per player — this one will replace it`);
+      const en = E && E.name ? (E.design ? `✏ ${E.name}` : E.name) : '';
+      if (E) note.textContent = tr(`いまは ${en || 'ほかの生き物'} でエントリー中。エントリーできるのは1人1体なので、この生き物に入れ替わります`, `You're entered with ${en || 'another creature'}. One creature per player — this one will replace it`);
     } else if (b.gen !== E.gen && fasterThan(b, E)) {
       btn.textContent = tr(`🔁 記録を更新 (${timeText(E)} → ${timeText(b)})`, `🔁 Update your time (${timeText(E)} → ${timeText(b)})`); btn.className = 'btn gold big';
     } else {
@@ -228,7 +234,7 @@ export class Grow {
   onEnterTap() {
     const E = this.h.myEntry(), b = this.best;
     if (!b) return;
-    if (E && E.name === this.c.name && !(b.gen !== E.gen && fasterThan(b, E))) { this.h.openBoard(); return; }
+    if (E && E.cid === this.c.cid && !(b.gen !== E.gen && fasterThan(b, E))) { this.h.openBoard(); return; }
     // はじめてのときだけ、動画に出たときの名前 (SNS) を聞く (なくてもよい)
     if (!this.h.asked()) { $('#gw-form').classList.remove('hidden'); $('#gw-user').focus(); return; }
     this.doEnter();

@@ -40,7 +40,7 @@ function shadow(ctx, sk, x, y, cBone, cMus, cDot) {
   }
 }
 /** 札 (CSS px)。ドット絵の箱 + 文字 */
-function tag(ctx, text, x, y, o = {}) {
+export function tag(ctx, text, x, y, o = {}) {
   ctx.font = o.font || '12px system-ui';
   const tw = ctx.measureText(text).width, padX = 6, h = o.h || 20, w0 = tw + padX * 2;
   let left = o.align === 'left' ? x : o.align === 'right' ? x - w0 : x - w0 / 2;
@@ -59,8 +59,9 @@ export class Stage {
     this.cam = new Camera(); this.camReady = false;
     this.cur = null; this.residue = []; this.speed = 2; this.banner = null; this.bornT = null; this.idle = null;
   }
-  setCreature(bp, layout, env, flagCm, name) {
-    this.bp = bp; this.layout = layout; this.env = env; this.flagCm = flagCm; this.name = name;
+  /** o.design: 自分で設計した体 (生まれるところの文が変わる) */
+  setCreature(bp, layout, env, flagCm, name, o = {}) {
+    this.bp = bp; this.layout = layout; this.env = env; this.flagCm = flagCm; this.name = name; this.design = !!o.design;
     this.sk = staticBody(bp);
     const c = restPose(bp);
     let lo = Infinity, hi = -Infinity, bot = Infinity, top = -Infinity;
@@ -225,7 +226,7 @@ export class Stage {
     ctx.save(); cam.apply(ctx, w, h);
     drawCreature(ctx, part, { eyes: t >= 0.95, tint: 45 });
     ctx.restore();
-    tag(ctx, tr(`名前「${this.name}」から体ができていく`, `A body grows from the name "${this.name}"`), w / 2, 10, { clampW: w, color: PAL.g2, h: 24 });
+    tag(ctx, this.design ? tr(`設計図「${this.name}」の体ができていく`, `Building your design "${this.name}"`) : tr(`名前「${this.name}」から体ができていく`, `A body grows from the name "${this.name}"`), w / 2, 10, { clampW: w, color: PAL.g2, h: 24 });
     const parts = [tr(`点 ${nN}`, `${nN} points`)];
     if (bonesT > 0) parts.push(tr(`骨 ${Math.round(bonesT * bones.length)}`, `${Math.round(bonesT * bones.length)} bones`));
     if (musT > 0) parts.push(tr(`筋肉 ${Math.round(musT * mus.length)}`, `${Math.round(musT * mus.length)} muscles`));

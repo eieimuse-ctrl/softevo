@@ -59,6 +59,7 @@
       <p id="hm-err" class="err" role="alert"></p>
       <button id="hm-go" class="btn primary big wide" type="button" data-en="▶ Grow my creature">▶ 生まれさせる</button>
       <p class="note" data-en="Same name, same creature — for everyone.">同じ名前なら、だれがやっても同じ生き物。</p>
+      <button id="hm-build" class="btn ghost wide build-cta" type="button"><b data-en="✏ Or design a body from scratch">✏ 体を0から自分で設計する</b><small data-en="Place points, bones and muscles — it enters the same ranking">点・骨・筋肉を置いてつくる。同じランキングに出せます</small></button>
     </section>
     <section id="hm-mine" class="mine hidden">
       <h2 data-en="Your creatures">あなたの生き物</h2>
@@ -78,11 +79,11 @@
     <button id="gw-board" class="btn ghost small" type="button" data-en="🏆 Ranking">🏆 ランキング</button>
   </header>
   <main class="wrap">
-    <div class="stage grow"><canvas id="gw-stage"></canvas></div>
+    <div class="stage grow"><canvas id="gw-stage"></canvas><button id="gw-brain" class="stage-btn" type="button" disabled data-en="🧠 See the brain">🧠 脳を見る</button></div>
     <div class="gw-row"><span id="gw-gen"></span><span class="meter"><i id="gw-bar"></i></span></div>
     <p id="gw-best" class="gw-best"></p>
     <p id="gw-say" class="say"></p>
-    <div class="gw-ctl"><button id="gw-pause" class="btn ghost small" type="button"></button><button id="gw-pace" class="btn ghost small" type="button"></button></div>
+    <div class="gw-ctl"><button id="gw-pause" class="btn ghost small" type="button"></button><button id="gw-pace" class="btn ghost small" type="button"></button><button id="gw-edit" class="btn ghost small hidden" type="button" data-en="✏ Rework the body">✏ 体を作りなおす</button></div>
     <section class="entry">
       <p id="gw-rank" class="rank"></p>
       <p id="gw-gap" class="gap"></p>
@@ -121,6 +122,58 @@
         <button class="btn primary" type="submit" data-en="▶ Grow">▶ 生まれさせる</button>
       </form>
     </section>
+  </main>
+</div>
+
+<!-- ═══════════════ 体を設計する (名前のかわりに、点・骨・筋肉で0から) ═══════════════ -->
+<div id="screen-build" class="screen">
+  <header class="bar">
+    <button id="bl-back" class="icon-btn" type="button" title="ホーム" data-en-title="Home" aria-label="ホーム" data-en-aria="Home">←</button>
+    <b class="bar-name" data-en="✏ Design a body">✏ 体を設計する</b>
+  </header>
+  <main class="wrap">
+    <div class="bl-tools">
+      <div id="bl-tools" class="seg bl-seg" role="group" aria-label="道具" data-en-aria="Tools">
+        <button type="button" data-tool="node" class="active"><i class="ti ti-node"></i><span data-en="Point">点</span></button>
+        <button type="button" data-tool="bone"><i class="ti ti-bone"></i><span data-en="Bone">骨</span></button>
+        <button type="button" data-tool="muscle"><i class="ti ti-muscle"></i><span data-en="Muscle">筋肉</span></button>
+        <button type="button" data-tool="erase"><i class="ti">✕</i><span data-en="Erase">消す</span></button>
+      </div>
+      <div class="bl-acts">
+        <button id="bl-mirror" class="btn ghost small on" type="button" aria-pressed="true" title="左右対称" data-en-title="Mirror"><span data-en="⇋ Mirror">⇋ 対称</span></button>
+        <button id="bl-undo" class="btn ghost small" type="button" title="元に戻す" data-en-title="Undo" aria-label="元に戻す" data-en-aria="Undo">↶</button>
+        <button id="bl-redo" class="btn ghost small" type="button" title="やり直し" data-en-title="Redo" aria-label="やり直し" data-en-aria="Redo">↷</button>
+        <button id="bl-fit" class="btn ghost small" type="button" title="全体を見る" data-en-title="Fit to view" aria-label="全体を見る" data-en-aria="Fit to view">⤢</button>
+        <button id="bl-clear" class="btn ghost small" type="button" title="全部消す" data-en-title="Clear all" aria-label="全部消す" data-en-aria="Clear all">🗑</button>
+      </div>
+    </div>
+    <div class="stage build"><canvas id="bl-canvas"></canvas><div id="bl-presets" class="bl-presets"></div><p id="bl-hint" class="bl-hint" role="status"></p></div>
+    <p id="bl-stats" class="bl-stats"></p>
+    <p id="bl-err" class="err" role="alert"></p>
+    <label class="bl-label" for="bl-name" data-en="Name your creature">生き物の名前</label>
+    <div class="name-row">
+      <input id="bl-name" maxlength="20" placeholder="名前" data-en-ph="Name" aria-label="生き物の名前" data-en-aria="Creature name" enterkeyhint="done">
+      <button id="bl-dice" class="btn icon" type="button" title="ランダムな名前" data-en-title="Random name" aria-label="ランダムな名前" data-en-aria="Random name">🎲</button>
+    </div>
+    <div class="bl-go"><button id="bl-test" class="btn ghost" type="button" data-en="🫨 Test drive">🫨 試運転</button><button id="bl-go" class="btn primary big" type="button" data-en="▶ Start evolving">▶ 進化スタート</button></div>
+    <p class="note" data-en="Designed bodies race in the same ranking: same course, same evolution, body up to 2 m × 2 m.">設計した体も同じランキングに出せます (同じコース・同じ進化のしかた・体は 2m×2m まで)。</p>
+  </main>
+</div>
+
+<!-- ═══════════════ 🧠 脳を見る (育てる画面の上に重ねる) ═══════════════ -->
+<div id="sheet-brain" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="br-title">
+  <header class="bar">
+    <button id="br-close" class="icon-btn" type="button" title="もどる" data-en-title="Back" aria-label="もどる" data-en-aria="Back">←</button>
+    <b id="br-title" class="bar-name"></b>
+  </header>
+  <main class="wrap">
+    <p class="br-head"><span id="br-sub"></span> <button id="br-new" class="btn ghost small hidden" type="button"></button></p>
+    <div class="stage br-run"><canvas id="br-run"></canvas></div>
+    <div class="br-pick"><span class="dim" data-en="Tap a muscle:">筋肉をタップ:</span><span id="br-chips" class="br-chips"></span><button id="br-slow" class="btn ghost small" type="button" aria-pressed="false"></button></div>
+    <section id="br-say" class="br-say" aria-live="polite"></section>
+    <div class="stage br-brain"><canvas id="br-brain"></canvas></div>
+    <p class="br-legend" data-en-html="&lt;b&gt;Left&lt;/b&gt; what the body senses → &lt;b&gt;middle&lt;/b&gt; thinking cells → &lt;b&gt;right&lt;/b&gt; orders to the muscles. &lt;span class=&quot;o&quot;&gt;Orange&lt;/span&gt; lines push the same way, &lt;span class=&quot;b&quot;&gt;blue&lt;/span&gt; lines push the other way. Moving dots are signals flowing right now. Evolution only changes these connections — never the body."><b>左</b> 体が感じていること → <b>まん中</b> 考える細胞 → <b>右</b> 筋肉への命令。<span class="o">オレンジ</span>の線は同じ向きに、<span class="b">青</span>の線は逆向きに伝えます。動く粒は、いま流れている信号。進化で変わるのは、このつながりだけ (体は変わりません)。</p>
+    <button id="br-back" class="btn primary wide" type="button" data-en="← Back to evolving">← 育てるにもどる</button>
   </main>
 </div>
 

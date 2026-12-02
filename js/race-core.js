@@ -67,7 +67,13 @@ export function checkRaceEntry(raceId, id, x, settings = DEFAULT_SETTINGS) {
     ownerId: typeof x.ownerId === 'string' && OWNER_RE.test(x.ownerId) ? x.ownerId : '',
     created: Number.isFinite(x.created) ? x.created : 0,
     name: nameOf(x, bp),
+    dname: dnameOf(x, bp),
   };
+}
+/** 自分で設計した体の名前 (名前の生き物でないときだけ。名前と同じ決まりの文字)。ほかは '' */
+function dnameOf(x, bp) {
+  if (typeof x.dname !== 'string' || !nameOK(x.dname) || nameOf(x, bp)) return '';
+  return displayName(x.dname);
 }
 /** 名前の生き物なら、その名前 (体と進化の種が名前から作ったものと一致するときだけ)。ほかは '' */
 function nameOf(x, bp) {
@@ -77,4 +83,4 @@ function nameOf(x, bp) {
   return displayName(x.name);
 }
 /** エントリーの指紋 (体・種・世代・脳 + 名前 + SNS)。同じなら送り直しても何も変わらないので書き込まない */
-export const raceEntryPrint = e => `${e.race}/${e.seed}/${e.best.gen}/${hashG(e.best.g)}/${hashS(JSON.stringify(e.bp))}|${e.user}|${e.sns}|${e.name || ''}`;
+export const raceEntryPrint = e => `${e.race}/${e.seed}/${e.best.gen}/${hashG(e.best.g)}/${hashS(JSON.stringify(e.bp))}|${e.user}|${e.sns}|${e.name || ''}${e.dname ? `|d:${e.dname}` : ''}`;

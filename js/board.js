@@ -6,6 +6,7 @@
    ・届いた数字は使わない: 体と脳をこの端末で旗まで走らせ直して測る (物理は決定論的なので、だれの端末でも同じ)
    ・動画の生き物 (challenges/ の各回の記録の脳) も 🎬 として同じコースを走って並ぶ
    ・同じ体・同じ脳 (同じ名前を同じ世代まで育てた) は1体にまとめる (先にエントリーした方)
+   ・自分で設計した体 (✏) も同じコースで並ぶ。名前のかわりに設計の名前 (dname)
    ===================================================================== */
 import { brainLayout } from './sim.js';
 import { b64ToF32, f32ToB64, hashG, hashS, cleanBlueprint } from './challenge-core.js';
@@ -23,6 +24,8 @@ const boards = new Map(); // 回 → { at, rows, entries }
 const printOf = (bp, g) => `${hashS(JSON.stringify(bp))}/${hashG(g)}`;
 /** 名前の色 (ドット絵の輪の色相)。同じ名前ならいつも同じ色 */
 export const hueOfName = name => (nameSeed(name) % 360);
+/** 生き物の見分け (体 + 進化の種)。名前の生き物も設計した体も、これが同じなら同じ生き物 */
+export const cidOf = (bp, seed) => `${seed}/${hashS(JSON.stringify(cleanBlueprint(bp) || bp))}`;
 
 function measureOnce(race, bp, settings, g) {
   const k = `${race.id}/${race.distance}/${printOf(bp, g)}`;
@@ -77,9 +80,9 @@ export async function loadBoard(race, o = {}) {
     const m = measureOnce(race, e.bp, settings, e.best.g);
     if (!Number.isFinite(m.dist)) continue; // 壊れる体は出さない
     const row = {
-      key: `e${e.id}`, id: e.id, kind: 'player', name: e.name || '', user: e.user, sns: e.sns, gen: e.best.gen,
-      cross: m.cross, dist: m.dist, bp: e.bp, settings, g: e.best.g, seed: e.seed,
-      hue: e.name ? hueOfName(e.name) : 300, mine: e.id === me, created: e.created,
+      key: `e${e.id}`, id: e.id, kind: 'player', name: e.name || '', dname: e.dname || '', user: e.user, sns: e.sns, gen: e.best.gen,
+      cross: m.cross, dist: m.dist, bp: e.bp, settings, g: e.best.g, seed: e.seed, cid: cidOf(e.bp, e.seed),
+      hue: e.name || e.dname ? hueOfName(e.name || e.dname) : 300, mine: e.id === me, created: e.created,
     };
     if (seen.has(p)) { const j = seen.get(p); if (row.mine) rows[j] = row; continue; }
     seen.set(p, rows.length);
@@ -113,14 +116,15 @@ export function gapText(rows, m) {
   return tr(`あと ${((last.dist - m.dist) / 100 + 0.01).toFixed(2)} m 進めば、動画に出られる`, `${((last.dist - m.dist) / 100 + 0.01).toFixed(2)} m farther and you're in the video`);
 }
 
-/** エントリー (1つの端末から1体。置き換え) */
+/** エントリー (1つの端末から1体。置き換え)。自分で設計した体は、名前のかわりに dname (設計の名前) */
 export async function enter(race, c, best, me = {}) {
-  const body = { race: race.id, bp: c.bp, seed: c.evoSeed, best: { gen: best.gen, g: f32ToB64(best.g) }, name: c.name, sns: me.sns || '', user: me.user || '' };
+  const body = { race: race.id, bp: c.bp, seed: c.evoSeed, best: { gen: best.gen, g: f32ToB64(best.g) }, name: c.design ? '' : c.name, sns: me.sns || '', user: me.user || '' };
+  if (c.design) body.dname = c.name;
   const key = await putRaceEntry(race.id, body);
   boards.delete(race.id);
   return key;
 }
 /** 速さの文: 「7.08 秒」/ 「ゴールできず 6.3 m」 */
 export const timeText = r => (r.cross != null ? tr(`${r.cross.toFixed(2)} 秒`, `${r.cross.toFixed(2)} s`) : tr(`${(Math.max(0, r.dist) / 100).toFixed(1)} m`, `${(Math.max(0, r.dist) / 100).toFixed(1)} m`));
-export const rowName = r => (r.kind === 'video' ? `${r.tag}${r.name ? ` ${r.name}` : ''}` : r.name || (r.user ? `@${r.user}` : tr('名無し', 'No name')));
+export const rowName = r => (r.kind === 'video' ? `${r.tag}${r.name ? ` ${r.name}` : ''}` : r.name || (r.dname ? `✏ ${r.dname}` : r.user ? `@${r.user}` : tr('名無し', 'No name')));
 export const layoutOf = r => brainLayout(r.bp, { ...r.settings, terrain: 'flat' });
