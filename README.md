@@ -49,8 +49,11 @@ SNS の動画 (毎日の回 / 毎週の Race Day)
    ├─ name-core.js / randbody.js     名前 → 体と進化の種 (動画づくりと共有)
    ├─ race-core.js / challenge-core.js  レースのきまり・エントリーの検証・旗まで走らせる
    ├─ online.js / track.js / store.js   Firebase (REST)・どのリンクから来たか・小さな道具
-   └─ world.js / ui.js / i18n.js     世界と生き物の描画 (ドット絵)・UI 部品とパレット・英語 / 日本語
+   ├─ world.js / ui.js / i18n.js     世界と生き物の描画 (ドット絵)・UI 部品とパレット・英語 / 日本語
+   └─ brainview.js   脳の図 (ドット絵)。アプリでは使わないが、動画づくり (evolab-assets) が使う
 ```
+
+**動画づくりと共有している js**: evolab-assets はこのリポジトリの `js/` をリンクして動画を描く (`reel/` が sim・evo・world・ui・store・randbody・name-core・challenge-core・brainview を読む)。この9つは消さない・描き方を変えない (変えると動画の見た目が変わる)。
 
 ## 📊 どのリンクから来たか (到達数)
 
