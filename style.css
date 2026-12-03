@@ -59,7 +59,9 @@ select { font-size: 14px; padding: 8px; }
 /* ─── 劇場 ─── */
 .stage { position: relative; background: var(--ink); border: 2px solid var(--line); outline: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); overflow: hidden; }
 .stage canvas { position: absolute; inset: 0; touch-action: pan-y; }
-.stage.lanes { height: clamp(220px, 34vh, 320px); }
+.stage.lanes { height: clamp(240px, 38vh, 340px); }
+/* ランキングの画面: カメラの枠を高く (生き物を大きく映す。12/3) */
+#screen-board .stage.lanes { height: clamp(320px, 50vh, 460px); }
 .stage.grow { height: clamp(300px, 46vh, 460px); }
 
 /* ─── ホーム ─── */
