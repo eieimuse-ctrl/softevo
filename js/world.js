@@ -121,6 +121,36 @@ export function drawCreature(ctx, c, o = {}) {
   ctx.restore();
 }
 
+/**
+ * 影 (ゲームの育てる画面と動画で同じ): 1ドットの線と、節点の 2×2 ドットだけの骨組み。半透明は使わない
+ * ctx はカメラの変換ずみ。sk: { ea, eb, isMuscle } / x, y: 節点の位置 / cBone・cMus・cDot: 色 (null は描かない)
+ * 色の組は SHADOW (走っている影・前の世代から残った上位・走り終えた世代)
+ */
+export function drawShadow(ctx, sk, x, y, cBone, cMus, cDot) {
+  const m = ctx.getTransform(), sc = Math.hypot(m.a, m.b) || 1;
+  ctx.lineWidth = 1 / sc;
+  if (cMus) {
+    ctx.strokeStyle = cMus; ctx.beginPath();
+    for (let e = 0; e < sk.ea.length; e++) if (sk.isMuscle[e]) { ctx.moveTo(x[sk.ea[e]], y[sk.ea[e]]); ctx.lineTo(x[sk.eb[e]], y[sk.eb[e]]); }
+    ctx.stroke();
+  }
+  ctx.strokeStyle = cBone; ctx.beginPath();
+  for (let e = 0; e < sk.ea.length; e++) if (!sk.isMuscle[e]) { ctx.moveTo(x[sk.ea[e]], y[sk.ea[e]]); ctx.lineTo(x[sk.eb[e]], y[sk.eb[e]]); }
+  ctx.stroke();
+  if (cDot) {
+    dotSpace(ctx); ctx.fillStyle = cDot;
+    for (let i = 0; i < x.length; i++) { const [X, Y] = toDot(ctx, x[i], y[i], m); ctx.fillRect(Math.round(X) - 1, Math.round(Y) - 1, 2, 2); }
+    ctx.restore();
+  }
+}
+/** 影の色 [骨, 筋肉, 節点] (ゲームの育てる画面と同じ) */
+export const SHADOW = {
+  run: [PAL.n5, PAL.n4, PAL.n6],      // 走っている影
+  kept: [PAL.g1, PAL.g0, PAL.g2],     // 前の世代から残った上位 (金)
+  residue: [PAL.n4, null, null],      // 走り終えたばかりの世代 (線だけ)
+  old: [PAL.n3, null, null],          // それより前の世代
+};
+
 function hash01(i) {
   const s = Math.sin(i * 127.1 + 311.7) * 43758.5453;
   return s - Math.floor(s);
