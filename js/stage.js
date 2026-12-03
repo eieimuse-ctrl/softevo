@@ -7,7 +7,7 @@
    ・生まれるところ: 名前から点 → 骨 → 筋肉の順に体ができる
    ===================================================================== */
 import { Creature, FPS, groundY, NODE_R } from './sim.js';
-import { Camera, drawWorld, drawCreature, staticBody } from './world.js';
+import { Camera, drawWorld, drawCreature, staticBody, drawShadow as shadow } from './world.js';
 import { fitCanvas, PAL, dotSpace, toDot } from './ui.js';
 import { tr, genLabel } from './i18n.js';
 
@@ -21,24 +21,6 @@ export function restPose(bp) {
   return { x: Float64Array.from(bp.nodes, p => p.x - cx), y: Float64Array.from(bp.nodes, p => p.y + lift) };
 }
 
-/** 影: 1ドットの線と点だけの骨組み (ctx はカメラの変換ずみ) */
-function shadow(ctx, sk, x, y, cBone, cMus, cDot) {
-  const m = ctx.getTransform(), sc = Math.hypot(m.a, m.b) || 1;
-  ctx.lineWidth = 1 / sc;
-  if (cMus) {
-    ctx.strokeStyle = cMus; ctx.beginPath();
-    for (let e = 0; e < sk.ea.length; e++) if (sk.isMuscle[e]) { ctx.moveTo(x[sk.ea[e]], y[sk.ea[e]]); ctx.lineTo(x[sk.eb[e]], y[sk.eb[e]]); }
-    ctx.stroke();
-  }
-  ctx.strokeStyle = cBone; ctx.beginPath();
-  for (let e = 0; e < sk.ea.length; e++) if (!sk.isMuscle[e]) { ctx.moveTo(x[sk.ea[e]], y[sk.ea[e]]); ctx.lineTo(x[sk.eb[e]], y[sk.eb[e]]); }
-  ctx.stroke();
-  if (cDot) {
-    dotSpace(ctx); ctx.fillStyle = cDot;
-    for (let i = 0; i < x.length; i++) { const [X, Y] = toDot(ctx, x[i], y[i], m); ctx.fillRect(Math.round(X) - 1, Math.round(Y) - 1, 2, 2); }
-    ctx.restore();
-  }
-}
 /** 札 (CSS px)。ドット絵の箱 + 文字 */
 export function tag(ctx, text, x, y, o = {}) {
   ctx.font = o.font || '12px system-ui';
