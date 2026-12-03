@@ -1,9 +1,9 @@
 // SoftEvo — Service Worker (ネットワーク優先 / オフライン時はキャッシュ)
-const CACHE = 'softevo-v16';
+const CACHE = 'softevo-v17';
 const ASSETS = [
   './', './index.html', './style.css', './manifest.json', './fonts/dotgothic16.css',
   './js/main.js', './js/grow.js', './js/stage.js', './js/lanes.js', './js/board.js', './js/season.js', './js/card.js',
-  './js/brainpanel.js', './js/brainview.js', './js/buildscreen.js', './js/builder.js',
+  './js/brainpanel.js', './js/nerveview.js', './js/brainview.js', './js/buildscreen.js', './js/builder.js',
   './js/sim.js', './js/evo.js', './js/worker.js', './js/world.js', './js/ui.js', './js/i18n.js', './js/store.js', './js/track.js',
   './js/online.js', './js/challenge-core.js', './js/race-core.js', './js/name-core.js', './js/randbody.js',
   './icons/icon-192.png', './icons/icon-512.png',
