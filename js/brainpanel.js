@@ -60,7 +60,7 @@ export class BrainPanel {
     this.sheet.scrollTop = 0;
     this.sel = null; this.path = null; this.glow = null; this.time = 0;
     this.setBest(o.best);
-    this.pick({ l: o.layout.sizes.length - 1, i: 0 }); // はじめは筋1 (道すじが光っているところから)
+    this.pick(null); // はじめは何も選ばない (糸と信号がぜんぶ動いている全体から)
   }
   close() {
     if (!this.on) return;
