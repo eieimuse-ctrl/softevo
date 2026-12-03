@@ -1,16 +1,17 @@
 /* =====================================================================
    SoftEvo — brainpanel.js  🧠 脳を見る (育てる画面から開く)
    ---------------------------------------------------------------------
-   ・いちばんの体を1体だけ旗まで走らせ、その脳 (brainview.js: 動画と同じ図) の信号を同時に光らせる
+   ・上に脳・下に体の1枚の絵 (nerveview.js): 筋肉への命令から、それぞれの筋肉へ同じ色の神経がのびる
+   ・その下に、動画と同じくわしい脳の図 (brainview.js)
    ・筋肉を選ぶ (体の上・下のボタン・脳の図のどれでも) と、それを動かしている
      「感覚 → 考える細胞 → 筋肉」の道すじだけが太く光り、意味を文で説明する
    ・点 (体の丸) を選ぶと、その点の「接地」の感覚が、どの細胞を通ってどの筋肉へ行くか
    ・brainview.js は動画づくりと共通なので変えない。道すじはこのファイルで上に重ねて描く
    ===================================================================== */
-import { Creature, FPS, groundY, weightIndex, rhythmHz } from './sim.js';
-import { Camera, drawWorld, drawCreature } from './world.js';
+import { Creature, FPS, weightIndex, rhythmHz } from './sim.js';
 import { BrainView, BRAIN_TEXT_JA, BRAIN_TEXT_EN } from './brainview.js';
-import { restPose, tag } from './stage.js';
+import { NerveView } from './nerveview.js';
+import { restPose } from './stage.js';
 import { $, el, fitCanvas, PAL, muscleColor, dotSpace, toDot, clamp } from './ui.js';
 import { tr, isEn, genLabel } from './i18n.js';
 
@@ -24,13 +25,13 @@ export class BrainPanel {
   constructor(hooks = {}) {
     this.h = hooks;
     this.sheet = $('#sheet-brain');
-    this.runCv = $('#br-run'); this.brainCv = $('#br-brain');
+    this.nerveCv = $('#br-nerve'); this.brainCv = $('#br-brain');
+    this.nv = new NerveView(this.nerveCv);
     this.bv = new BrainView(this.brainCv, { onSelect: sel => this.pick(sel) });
     // 図の見出しだけアプリの言い方に (まん中の列 = 文の「細胞3」)。brainview.js 自体は変えない
     this.bv.text = isEn ? { ...BRAIN_TEXT_EN, hidden: 'CELLS' } : { ...BRAIN_TEXT_JA, hidden: '考える細胞' };
-    this.cam = new Camera();
     this.on = false; this.slow = false; this.sel = null; this.path = null;
-    this.runCv.addEventListener('pointerup', e => this.tapBody(e));
+    this.nerveCv.addEventListener('pointerup', e => { const s = this.nv.hit(e.clientX, e.clientY); if (s) this.pick(s); });
     $('#br-close').addEventListener('click', () => this.close());
     $('#br-back').addEventListener('click', () => this.close());
     $('#br-new').addEventListener('click', () => this.useLatest());
@@ -45,6 +46,7 @@ export class BrainPanel {
     let lo = Infinity, hi = -Infinity, bot = Infinity, top = -Infinity;
     for (let i = 0; i < rp.x.length; i++) { lo = Math.min(lo, rp.x[i]); hi = Math.max(hi, rp.x[i]); bot = Math.min(bot, rp.y[i]); top = Math.max(top, rp.y[i]); }
     this.startX = hi; this.bodyW = Math.max(30, hi - lo); this.bodyH = Math.max(30, top - bot);
+    this.nv.setup({ bp: o.c.bp, layout: o.layout, env: o.env, flagCm: o.flagCm, startX: this.startX, bodyW: this.bodyW, bodyH: this.bodyH, hue: this.hue });
     // 脳の図の高さ: 感覚の名前が1つずつ読めるように (brainview.js は 1行 11px 以上で名前を出す)
     const groups = new Set(o.layout.inputs.map(p => p.group)).size;
     const slots = o.layout.sizes[0] + (groups - 1) * 0.9;
@@ -89,7 +91,8 @@ export class BrainPanel {
   restart() {
     const c = this.cr = new Creature(this.c.bp, this.layout, this.g, this.env);
     let f = -Infinity; for (let i = 0; i < c.n; i++) f = Math.max(f, c.x[i]);
-    this.f0 = f; this.t = 0; this.cross = null; this.hold = 0; this.acc = 0; this.camReady = false;
+    this.f0 = f; this.t = 0; this.cross = null; this.hold = 0; this.acc = 0;
+    this.nv.reset();
   }
   front() { const c = this.cr; let m = -Infinity; for (let i = 0; i < c.n; i++) m = Math.max(m, c.x[i]); return m; }
   update(dt) {
@@ -106,59 +109,6 @@ export class BrainPanel {
       if (this.t >= steps || (this.cross != null && this.t / FPS > this.cross + 1.2)) { this.hold = 1.1; return; }
     }
   }
-  aim(w, h, dt) {
-    const z = clamp(Math.min((h * 0.42) / this.bodyH, (w * 0.42) / this.bodyW), 0.5, 3.2);
-    const [cx] = this.cr.centroid();
-    const x = cx + (w * 0.12) / z, cam = this.cam;
-    if (!this.camReady) { cam.zoom = z; cam.x = x; this.camReady = true; }
-    else { const k = Math.min(1, dt * 3); cam.zoom += (z - cam.zoom) * k; cam.x += (x - cam.x) * k; }
-    cam.y = groundY(this.env.terrain, cam.x) + (h * 0.3) / cam.zoom;
-  }
-  renderRun(dt) {
-    const { ctx, w, h } = fitCanvas(this.runCv, { px: 2 });
-    this.vw = w; this.vh = h;
-    this.aim(w, h, dt);
-    const cam = this.cam, c = this.cr, G = this.glow || {};
-    drawWorld(ctx, cam, w, h, this.env.terrain, { startX: this.startX, record: { x: this.startX + this.flagCm, label: `${this.flagCm / 100} m` } });
-    ctx.save(); cam.apply(ctx, w, h);
-    drawCreature(ctx, c, { tint: this.hue, glowEdges: G.edges, glowNodes: G.nodes });
-    ctx.restore();
-    // 選んだ筋肉・点の名札
-    const sel = this.sel, L = this.layout.sizes.length;
-    let at = null, label = null, col = PAL.white;
-    if (sel && sel.l === L - 1) { const e = this.layout.outputs[sel.i].edge; at = mid(c, c.ea[e], c.eb[e]); label = this.outName(sel.i); col = muscleColor(sel.i, 2); }
-    else if (sel && sel.l === 0) {
-      const p = this.layout.inputs[sel.i];
-      if (p.kind === 'node') { at = [c.x[p.idx], c.y[p.idx]]; label = tr(`点${p.idx + 1}`, `P${p.idx + 1}`); col = PAL.g2; }
-      else if (p.kind === 'muscle') { at = mid(c, c.ea[p.edge], c.eb[p.edge]); label = this.outName(p.idx); col = muscleColor(p.idx, 2); }
-    }
-    if (at) tag(ctx, label, cam.sx(at[0], w), cam.sy(at[1], h) - 34, { clampW: w, color: col });
-    const time = this.t / FPS;
-    if (this.cross != null) tag(ctx, tr(`🏁 ${this.cross.toFixed(2)} 秒`, `🏁 ${this.cross.toFixed(2)} s`), 8, 8, { align: 'left', color: PAL.g2 });
-    else tag(ctx, tr(`⏱ ${time.toFixed(1)} 秒`, `⏱ ${time.toFixed(1)} s`), 8, 8, { align: 'left' });
-    if (this.slow) tag(ctx, tr('🐢 ゆっくり', '🐢 slow-mo'), w - 8, 8, { align: 'right', color: PAL.t3 });
-  }
-  /** 体のタップ: 筋肉 → その筋肉 / 点 → その点の接地の感覚 */
-  tapBody(e) {
-    if (!this.cr || !this.vw) return;
-    const r = this.runCv.getBoundingClientRect(), cam = this.cam;
-    const px = cam.wx(e.clientX - r.left, this.vw), py = cam.wy(e.clientY - r.top, this.vh), c = this.cr;
-    let best = null, bd = 18 / cam.zoom;
-    for (let i = 0; i < c.n; i++) { const d = Math.hypot(c.x[i] - px, c.y[i] - py); if (d < bd) { bd = d; best = { node: i }; } }
-    const nodeD = bd;
-    this.layout.outputs.forEach((o, j) => {
-      const a = o.edge, A = [c.x[c.ea[a]], c.y[c.ea[a]]], B = [c.x[c.eb[a]], c.y[c.eb[a]]];
-      const dx = B[0] - A[0], dy = B[1] - A[1], L2 = dx * dx + dy * dy || 1;
-      const t = clamp(((px - A[0]) * dx + (py - A[1]) * dy) / L2, 0, 1);
-      const d = Math.hypot(A[0] + dx * t - px, A[1] + dy * t - py);
-      if (d < bd && d < nodeD - 2 / cam.zoom) { bd = d; best = { muscle: j }; }
-    });
-    if (!best) return;
-    const L = this.layout.sizes.length;
-    if (best.muscle != null) this.pick({ l: L - 1, i: best.muscle });
-    else { const i = this.layout.inputs.findIndex(p => p.kind === 'node' && p.idx === best.node); if (i >= 0) this.pick({ l: 0, i }); }
-  }
-
   // ─── 選ぶ・道すじ ───
   pick(sel) {
     this.sel = sel; this.bv.sel = sel;
@@ -233,8 +183,8 @@ export class BrainPanel {
     const sel = this.sel, { sizes, inputs } = this.layout, L = sizes.length;
     if (!sel) return {
       title: tr('脳と体のつながり', 'How the brain moves the body'), color: PAL.white,
-      lines: [tr('左は体が感じていること (感覚)、まん中は考える細胞、右は筋肉への命令です。', 'Left: what the body senses. Middle: thinking cells. Right: orders to the muscles.'),
-        tr('体の筋肉や点、図の丸、下のボタンをタップすると、つながりの道すじが光ります。', 'Tap a muscle or a point on the body, a circle in the diagram, or a button below to light up the path.')],
+      lines: [tr('上の段は体が感じていること (感覚)、まん中は考える細胞、その下が筋肉への命令です。命令は色つきの糸 (神経) で、同じ色の筋肉へ届きます。', 'Top row: what the body senses. Middle: thinking cells. Below them: orders to the muscles, carried down the colored threads (nerves) to the muscle of the same color.'),
+        tr('体の筋肉や点、脳の丸、下のボタンをタップすると、そのつながりの道すじが光ります。', 'Tap a muscle or a point on the body, a circle in the brain, or a button below to light up its path.')],
     };
     if (sel.l === L - 1) {
       const j = sel.i, H = L - 2;
@@ -314,10 +264,10 @@ export class BrainPanel {
   frame(dt) {
     if (!this.on || !this.cr) return;
     this.update(dt);
-    this.renderRun(dt);
     this.time = (this.time || 0) + dt * (this.slow ? SLOW : 1);
-    this.bv.render(this.cr.brain.acts, null, this.time);
-    this.overlay();
+    const seen = cv => { const r = cv.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }; // 見えていない図は描かない
+    if (seen(this.nerveCv)) this.nv.render({ cr: this.cr, g: this.g, sel: this.sel, path: this.path, glow: this.glow, time: this.time, dt, slow: this.slow, t: this.t / FPS, cross: this.cross });
+    if (seen(this.brainCv)) { this.bv.render(this.cr.brain.acts, null, this.time); this.overlay(); }
     this.tick = (this.tick || 0) + dt;
     if (this.tick > 0.15) { this.tick = 0; this.renderNow(); }
     this.latestT = (this.latestT || 0) + dt;
@@ -379,4 +329,3 @@ export class BrainPanel {
   }
 }
 
-const mid = (c, a, b) => [(c.x[a] + c.x[b]) / 2, (c.y[a] + c.y[b]) / 2];

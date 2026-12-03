@@ -179,7 +179,9 @@ select { font-size: 14px; padding: 8px; }
 .sheet { position: fixed; inset: 0; z-index: 50; background: var(--bg); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; }
 body.sheet-open { overflow: hidden; }
 .br-head { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; color: var(--n7); }
-.stage.br-run { height: clamp(190px, 30vh, 300px); }
+.stage.br-nerve { height: clamp(440px, 60vh, 640px); }
+.br-h { margin: 8px 0 -4px; font-size: 14px; color: var(--n7); }
+.stage.br-brain { height: 320px; }
 .br-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
 .br-chips { display: contents; }
 .chip { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 2px solid var(--line); padding: 4px 8px; font-size: 13px; }
