@@ -6,7 +6,8 @@
    ・脳のいちばん下の「筋肉への命令」から、それぞれの筋肉へ同じ色の神経 (糸) がのびる。
      命令が流れると光の粒が糸を下りていき、筋肉が縮むと糸も筋肉も明るくなる (操り人形のように)
    ・足が地面に着くと、金色の火花が「接地」の感覚へ上っていく (体 → 脳)
-   ・筋肉・点・細胞をタップすると、その道すじだけが太く光る (選ぶのは brainpanel.js)
+   ・はじめは何も選ばずに全体が動いているところ。筋肉・点・細胞をタップすると、その道すじだけが太く光り、
+     道すじの上にだけ番号が出る (説明の文の「細胞9」「点5」とつき合わせる。ふだんは番号を出さない)
    ・左右の並びは体に合わせる: 筋肉と足は、体の左にあるものほど左に並べる (糸が交差しにくい)
    ===================================================================== */
 import { groundY, weightIndex } from './sim.js';
@@ -38,8 +39,7 @@ export class NerveView {
     const order = ['stretch', 'touch', 'body', 'clock'];
     this.inOrder = inputs.map((p, i) => i).sort((a, b) => order.indexOf(inputs[a].group) - order.indexOf(inputs[b].group) || key(inputs[a]) - key(inputs[b]) || a - b);
     this.groups = [];
-    this.groupOf = new Array(inputs.length);
-    this.inOrder.forEach((i, k) => { const g = inputs[i].group, G = this.groups[this.groups.length - 1]; if (G && G.g === g) G.n++; else this.groups.push({ g, start: k, n: 1 }); this.groupOf[i] = this.groups.length - 1; });
+    this.inOrder.forEach((i, k) => { const g = inputs[i].group, G = this.groups[this.groups.length - 1]; if (G && G.g === g) G.n++; else this.groups.push({ g, start: k, n: 1 }); });
     this.touchOf = new Map(); inputs.forEach((p, i) => { if (p.kind === 'node') this.touchOf.set(p.idx, i); });
     this.links = null; this.key = '';
     this.reset();
@@ -242,21 +242,15 @@ export class NerveView {
       ctx.font = '10px system-ui';
       if (ctx.measureText(t).width <= span + 6) lab(t, (G.x0 + G.x1) / 2, pos[0][0].y - this.r[0] - 7, GROUP_COLOR[G.g], { align: 'center' });
     }
-    // 感覚の番号 (点4・筋7 など)。グループの中で重なるなら、光っている道すじの分だけ
-    ctx.font = '10px system-ui';
+    // 番号 (点4・細胞9・筋1 など) は、選んで光っている道すじの分だけ (説明の文とつき合わせる用。ふだんは出さない)
     const markOf = p => (p.group === 'stretch' || p.group === 'touch' ? String(p.idx + 1) : p.group === 'body' ? BODY_MARK[p.idx] : (p.idx ? 'c' : 's'));
-    const fits = this.groups.map(G => { let m = 0; for (let q = 0; q < G.n; q++) m = Math.max(m, ctx.measureText(markOf(inputs[this.inOrder[G.start + q]])).width); return m + 3 <= this.spS; });
-    inputs.forEach((p, i) => {
-      const on = pathNodes.has(`0/${i}`);
-      if (!fits[this.groupOf[i]] && !on) return;
-      lab(markOf(p), pos[0][i].x, pos[0][i].y + this.r[0] + 11, on ? PAL.white : GROUP_COLOR[p.group], { align: 'center' });
-    });
+    inputs.forEach((p, i) => { if (pathNodes.has(`0/${i}`)) lab(markOf(p), pos[0][i].x, pos[0][i].y + this.r[0] + 11, PAL.white, { align: 'center' }); });
     for (let l = 1; l < L - 1; l++) {
       lab(L > 3 ? tr(`考える細胞 ${l}`, `CELLS ${l}`) : tr('考える細胞', 'THINKING CELLS'), 8, pos[l][0].y - this.r[l] - 6, PAL.n6, { fs: 11 });
-      if (this.r[l] >= 5.5) for (let i = 0; i < sizes[l]; i++) lab(String(i + 1), pos[l][i].x, pos[l][i].y + 4, pathNodes.has(`${l}/${i}`) ? PAL.white : PAL.n7, { align: 'center' });
+      for (let i = 0; i < sizes[l]; i++) if (pathNodes.has(`${l}/${i}`)) lab(String(i + 1), pos[l][i].x, pos[l][i].y + 4, PAL.white, { align: 'center' });
     }
     lab(tr('筋肉への命令 ↓', 'ORDERS TO MUSCLES ↓'), 8, pos[L - 1][0].y - this.r[L - 1] - 6, PAL.n6, { fs: 11 });
-    for (let j = 0; j < sizes[L - 1]; j++) lab(String(j + 1), pos[L - 1][j].x, pos[L - 1][j].y + 4, PAL.white, { align: 'center', fs: 11 });
+    for (let j = 0; j < sizes[L - 1]; j++) if (pathNodes.has(`${L - 1}/${j}`)) lab(String(j + 1), pos[L - 1][j].x, pos[L - 1][j].y + 4, PAL.white, { align: 'center', fs: 11 });
     // 体の段の札
     const time = s.t;
     if (s.cross != null) tag(ctx, tr(`🏁 ${s.cross.toFixed(2)} 秒`, `🏁 ${s.cross.toFixed(2)} s`), 8, BH + 8, { align: 'left', color: PAL.g2 });
