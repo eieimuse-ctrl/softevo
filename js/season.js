@@ -1,8 +1,10 @@
 /* =====================================================================
    SoftEvo — season.js  毎週の Race Day (いつ締め切って、いつ動画になるか)
    ---------------------------------------------------------------------
-   ・Race Day #2 は 2026-12-13 (日) 23:59 JST に締め切り、12-15 (火) 10:00 JST に上位50体のレース動画
-   ・そのあとは 7 日ごと (#3 は 12-20 締め切り・12-22 動画 …)。締め切った瞬間から次の回のエントリーが始まる
+   ・見せる番号 (no) と中の番号 (num) は1つずれる (12/3 オーナー決定: 12/8 の最初のレース動画を #0、アプリのランキングを #1 から)
+     num はエントリーの置き場所 (Firebase の races/002 …) と動画づくりの --race に使う。画面と動画に出すのは no = num - 1
+   ・Race Day #1 (num 2) は 2026-12-13 (日) 23:59 JST に締め切り、12-15 (火) 10:00 JST に上位50体のレース動画
+   ・そのあとは 7 日ごと (#2 は 12-20 締め切り・12-22 動画 …)。締め切った瞬間から次の回のエントリーが始まる
    ・コースはいつも平地・12秒・名前の生き物と同じ進化の設定。週ごとに変えるのは旗の距離だけ (COURSES)
      (進化の設定を変えると、同じ名前でも別の進化になるので、変えるときは決めてから)
    ===================================================================== */
@@ -24,7 +26,7 @@ const pad3 = n => String(n).padStart(3, '0');
 function raceOf(num) {
   const close = FIRST_CLOSE + (num - FIRST) * WEEK;
   return {
-    num, id: pad3(num), close, release: close + RELEASE_AFTER, opens: close - WEEK,
+    num, no: num - 1, id: pad3(num), close, release: close + RELEASE_AFTER, opens: close - WEEK,
     distance: COURSES[num] ?? DEFAULT_DISTANCE, limit: 12, settings: {},
   };
 }
@@ -55,4 +57,5 @@ export function whenJST(ms) {
   const hm = `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
   return tr(`${d.getUTCMonth() + 1}/${d.getUTCDate()} (${day}) ${hm}`, `${day} ${d.getUTCMonth() + 1}/${d.getUTCDate()} ${hm} JST`);
 }
-export const raceTitle = r => `RACE DAY #${r.num}`;
+/** 画面と動画に出す名前 (見せる番号 no) */
+export const raceTitle = r => `RACE DAY #${r.no}`;

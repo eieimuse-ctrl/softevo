@@ -24,7 +24,7 @@ function recordText(ctx) {
 
 /**
  * o: { name, bp, layout, g, env, hue, flagCm, head, big, sub, foot, url }
- *   head: 上の小さな見出し (RACE DAY #2) / big: 大きな数字 (18位) / sub: その下 (8 m の旗まで 9.12 秒) / foot: 呼びかけ
+ *   head: 上の小さな見出し (RACE DAY #1) / big: 大きな数字 (18位) / sub: その下 (8 m の旗まで 9.12 秒) / foot: 呼びかけ
  */
 export async function makeCard(o) {
   const lo = document.createElement('canvas'); lo.width = LW; lo.height = LH;
