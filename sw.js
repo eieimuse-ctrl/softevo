@@ -1,5 +1,5 @@
 // SoftEvo — Service Worker (ネットワーク優先 / オフライン時はキャッシュ)
-const CACHE = 'softevo-v17';
+const CACHE = 'softevo-v18';
 const ASSETS = [
   './', './index.html', './style.css', './manifest.json', './fonts/dotgothic16.css',
   './js/main.js', './js/grow.js', './js/stage.js', './js/lanes.js', './js/board.js', './js/season.js', './js/card.js',
